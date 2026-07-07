@@ -144,6 +144,80 @@ def _regional_panels():
     return panels
 
 
+ANALOGUE_SEASONS = [1982, 1997, 2015, 2023]  # El Nino onset year = season start
+SEASON_DAYS = 150  # Nov 1 .. Mar 31
+
+
+def _season_cum(daily: pd.DataFrame, start_year: int):
+    """Cumulative season rainfall by day-of-season (Nov 1 = day 0)."""
+    start = pd.Timestamp(start_year, 11, 1)
+    end = pd.Timestamp(start_year + 1, 3, 31)
+    sel = daily[(daily["date"] >= start) & (daily["date"] <= end)].sort_values("date")
+    if sel.empty:
+        return None
+    days = (sel["date"] - start).dt.days.to_numpy()
+    cum = sel["precip_mm"].cumsum().round(1).to_numpy()
+    return days, cum
+
+
+def _rain_tracker():
+    """Season-cumulative rainfall: current + analogues vs climatology band."""
+    import numpy as np
+
+    basins = {}
+    for basin, label in [("kariba", "Kariba catchment (upper/middle Zambezi)"),
+                         ("kafue", "Kafue catchment (feeds ITT + Kafue Gorge)")]:
+        daily = load_series(f"rain_{basin}_daily")
+        if daily.empty:
+            continue
+        first_season = daily["date"].min().year + 1  # need full Nov-Mar
+        # last season with a complete Nov-Mar record
+        mx = daily["date"].max()
+        last_season = mx.year - 1 if mx.month >= 4 else mx.year - 2
+        # climatology matrix: rows = seasons, cols = day-of-season
+        mat = []
+        for y in range(first_season, 2021):
+            r = _season_cum(daily, y)
+            if r is None:
+                continue
+            days, cum = r
+            row = np.full(SEASON_DAYS + 1, np.nan)
+            row[days[days <= SEASON_DAYS]] = cum[days <= SEASON_DAYS]
+            mat.append(row)
+        mat = np.array(mat)
+        band = {
+            "lo": np.nanpercentile(mat, 20, axis=0).round(0).tolist(),
+            "med": np.nanpercentile(mat, 50, axis=0).round(0).tolist(),
+            "hi": np.nanpercentile(mat, 80, axis=0).round(0).tolist(),
+        }
+        lines = {}
+        current_start = datetime.now().year if datetime.now().month >= 11 \
+            else datetime.now().year - 1
+        for y in ANALOGUE_SEASONS + [current_start]:
+            r = _season_cum(daily, y)
+            if r is None:
+                continue
+            days, cum = r
+            key = f"{y}/{str(y + 1)[2:]}"
+            lines[key] = [
+                {"x": int(d), "y": float(c)}
+                for d, c in zip(days, cum) if d <= SEASON_DAYS
+            ]
+        # last completed season total vs median, for the headline
+        last_r = _season_cum(daily, last_season)
+        total = pct = None
+        if last_r is not None:
+            total = float(last_r[1][-1])
+            med = band["med"][SEASON_DAYS]
+            pct = round(100 * total / med) if med else None
+        basins[basin] = {
+            "label": label, "band": band, "lines": lines,
+            "last_season": f"{last_season}/{str(last_season + 1)[2:]}",
+            "last_total_mm": total, "last_pct_normal": pct,
+        }
+    return basins
+
+
 def _headline():
     cards = []
     nino = load_series("enso_nino_weekly")
@@ -181,6 +255,15 @@ def _headline():
                 "label": f"Kariba level, {cur['date'].date()}",
                 "value": f"{cur['level_m']:.2f} m",
                 "sub": sub,
+            }
+        )
+    rain = _rain_tracker().get("kariba")
+    if rain and rain["last_total_mm"] is not None:
+        cards.append(
+            {
+                "label": f"Kariba basin rain, {rain['last_season']} season",
+                "value": f"{rain['last_total_mm']:.0f} mm",
+                "sub": f"{rain['last_pct_normal']}% of 1981–2020 median",
             }
         )
     res = load_series("kariba_reservoir_zra")
@@ -254,6 +337,14 @@ where allocation cuts and load shedding historically began.</p>
 snapshots (gaps where no snapshot exists). Cuts here precede load shedding
 and smelter curtailment.</p>
 <canvas id="turbine" class="main"></canvas>
+
+<h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
+<p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
+zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
+20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
+line appears from November — this is the first hard verification of
+whether the El Niño rainfall deficit is materialising.</p>
+<div class="grid" id="rain"></div>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <p class="hint">Monthly mean level (solid) against that calendar month's
@@ -342,6 +433,54 @@ if (turbineData) {{
   }});
 }}
 
+const rainData = {rain_json};
+const rainGrid = document.getElementById('rain');
+const seasonTick = d => {{
+  const marks = {{0:'Nov', 30:'Dec', 61:'Jan', 92:'Feb', 120:'Mar', 150:''}};
+  return marks[d];
+}};
+Object.entries(rainData).forEach(([basin, cfg], bi) => {{
+  const div = document.createElement('div');
+  div.className = 'panel';
+  div.innerHTML = `<h3>${{cfg.label}}</h3>` +
+    `<p class="note">last season ${{cfg.last_season}}: ${{Math.round(cfg.last_total_mm)}}mm ` +
+    `(${{cfg.last_pct_normal}}% of median)</p><canvas></canvas>`;
+  rainGrid.appendChild(div);
+  const days = Array.from({{length: 151}}, (_, i) => i);
+  const anaPalette = ['#999','#c58','#58a','#a85'];
+  const lineSets = Object.entries(cfg.lines).map(([label, pts], i) => {{
+    const current = label.startsWith('2026');
+    return {{ label, data: pts, parsing: false,
+      borderColor: current ? '#d33' : anaPalette[i % 4],
+      borderWidth: current ? 3 : 1.3, pointRadius: 0, tension: .2 }};
+  }});
+  new Chart(div.querySelector('canvas'), {{
+    type: 'line',
+    data: {{ datasets: [
+      {{ label: '80th pct', data: days.map(d => ({{x: d, y: cfg.band.hi[d]}})),
+        parsing: false, borderWidth: 0, pointRadius: 0, fill: '+1',
+        backgroundColor: 'rgba(120,150,190,.16)' }},
+      {{ label: '20th pct', data: days.map(d => ({{x: d, y: cfg.band.lo[d]}})),
+        parsing: false, borderWidth: 0, pointRadius: 0 }},
+      {{ label: 'median', data: days.map(d => ({{x: d, y: cfg.band.med[d]}})),
+        parsing: false, borderColor: '#aaa', borderDash: [4,3],
+        borderWidth: 1.2, pointRadius: 0 }},
+      ...lineSets
+    ] }},
+    options: {{
+      plugins: {{ legend: {{ labels: {{ filter: i =>
+        !['80th pct','20th pct'].includes(i.text) }} }} }},
+      scales: {{
+        x: {{ type: 'linear', min: 0, max: 150,
+          ticks: {{ stepSize: 1, autoSkip: false,
+            callback: v => seasonTick(v) }},
+          grid: {{ drawOnChartArea: false }} }},
+        y: {{ title: {{ display: true, text: 'cumulative mm' }} }}
+      }}
+    }}
+  }});
+}});
+
 const grid = document.getElementById('panels');
 panels.forEach((p, idx) => {{
   const div = document.createElement('div');
@@ -388,6 +527,7 @@ def build():
     html = TEMPLATE.format(
         cards=cards,
         enso_json=json.dumps(_enso_tracker()),
+        rain_json=json.dumps(_rain_tracker()),
         kariba_json=json.dumps(_kariba_series()),
         turbine_json=json.dumps(_turbine_series()),
         panels_json=json.dumps(_regional_panels()),

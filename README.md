@@ -29,11 +29,11 @@ Individual ingestors run standalone: `python3 -m ingest.enso`, etc.
 | Lake Kariba level, % usable storage, turbine discharge | Zambezi River Authority (scraped; history accrues per run + same-month prior-year columns) | daily data, scrape weekly | none |
 | Lake/reservoir altimetry (Kariba, Itezhi-Tezhi, Cahora Bassa, Mweru, Malawi, Tanganyika) | NASA GSFC Global Water Monitor (G-REALM successor), 10-day product | ~10-day | none |
 | Same, higher precision + rivers | DAHITI (DGFI-TUM) API | varies by mission | free key in `.env`: `DAHITI_API_KEY=...` |
+| Basin rainfall, Kariba + Kafue catchments (daily, from 1981) | CHIRPS via ClimateSERV zonal averaging; basin polygons from HydroBASINS (data/basins/, derived via upstream topology walk) | prelim ~days, final ~6 weeks (trailing 60d re-fetched each run) | none |
+| Kariba daily incl. turbine discharge, 2017/2019–present | Internet Archive snapshots of the ZRA page (`ingest/zra_wayback.py`, one-off backfill; re-run occasionally) | archive-dependent | none |
 
 ## Planned (phase 2)
 
-- CHIRPS basin rainfall (upper Zambezi + Kafue catchments) — first hard
-  verification of the seasonal forecast, ~5-day latency
 - ECMWF SEAS5 seasonal precipitation via Copernicus CDS API (needs account)
 - Hydroweb.next (SWOT river/lake levels; needs Theia account)
 - ZESCO/SAPP generation + load shedding, ZamStats/BCC copper & cobalt output

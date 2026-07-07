@@ -5,7 +5,7 @@ Each ingestor fails independently — a broken scraper must not block the rest.
 import traceback
 
 import build_dashboard
-from ingest import dahiti, enso, nasa_gwm, zra
+from ingest import chirps, dahiti, enso, nasa_gwm, zra
 from storage import status
 
 
@@ -16,6 +16,7 @@ def main():
         ("zra", zra),
         ("nasa_gwm", nasa_gwm),
         ("dahiti", dahiti),
+        ("chirps", chirps),
     ]:
         try:
             results[name] = module.run()
