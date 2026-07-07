@@ -14,6 +14,24 @@ from storage import load_series, status
 ANALOGUE_YEARS = [1982, 1997, 2015, 2023]
 CURRENT_ONSET = 2026
 
+# Regional small-multiples: (series, label, note)
+REGIONAL_PANELS = [
+    ("altimetry_dahiti_barotse_floodplain_3241", "Barotse floodplain",
+     "upper Zambezi — leads Kariba inflows"),
+    ("altimetry_dahiti_itezhi_tezhi_tailwater_38838", "Itezhi-Tezhi tailwater",
+     "releases into Kafue cascade (1,740MW)"),
+    ("altimetry_gwm_cahora_bassa", "Cahora Bassa",
+     "Mozambique — HCB 2,075MW, exports to Eskom"),
+    ("altimetry_gwm_malawi", "Lake Malawi",
+     "Shire cascade ≈ all of Malawi's hydro"),
+    ("altimetry_gwm_mweru", "Lake Mweru",
+     "Luapula basin — northern Zambia/Katanga rainfall"),
+    ("altimetry_gwm_tanganyika", "Lake Tanganyika",
+     "regional rainfall integrator"),
+]
+
+MONTHS_SHOWN = 36
+
 
 def _enso_tracker():
     """Weekly Nino 3.4 anomaly, Jan of onset year through Jun of year+1."""
@@ -47,23 +65,83 @@ def _kariba_series():
             for r in gwm.itertuples()
             if pd.notna(r.level_m)
         ]
-    for name, label in [
-        ("kariba_reservoir_zra", "ZRA daily (gauge)"),
-        ("kariba_level_zra", None),  # folded into the same label below
-    ]:
+    pts = {}
+    for name in ["kariba_reservoir_zra", "kariba_level_zra"]:
         df = load_series(name)
         if df.empty or "level_m" not in df.columns:
             continue
-        pts = {
-            str(r.date.date()): round(r.level_m, 2)
-            for r in df.itertuples()
-            if pd.notna(r.level_m)
-        }
-        key = label or "ZRA daily (gauge)"
-        merged = {p["x"]: p["y"] for p in series.get(key, [])}
-        merged.update(pts)
-        series[key] = [{"x": k, "y": v} for k, v in sorted(merged.items())]
+        pts.update(
+            {
+                str(r.date.date()): round(r.level_m, 2)
+                for r in df.itertuples()
+                if pd.notna(r.level_m)
+            }
+        )
+    if pts:
+        series["ZRA daily (gauge)"] = [
+            {"x": k, "y": v} for k, v in sorted(pts.items())
+        ]
     return series
+
+
+def _turbine_series():
+    """Daily turbine discharge + 30-day rolling mean (gappy history)."""
+    df = load_series("kariba_reservoir_zra")
+    if df.empty or "turbine_discharge_m3s" not in df.columns:
+        return None
+    td = df.dropna(subset=["turbine_discharge_m3s"]).sort_values("date")
+    if td.empty:
+        return None
+    daily = td.set_index("date")["turbine_discharge_m3s"]
+    roll = daily.rolling("30D").mean()
+    return {
+        "daily": [
+            {"x": str(d.date()), "y": round(v, 0)} for d, v in daily.items()
+        ],
+        "rolling": [
+            {"x": str(d.date()), "y": round(v, 0)} for d, v in roll.items()
+        ],
+    }
+
+
+def _regional_panels():
+    """Monthly level vs full-history monthly climatology (mean ± 1σ)."""
+    panels = []
+    for name, label, note in REGIONAL_PANELS:
+        df = load_series(name)
+        if df.empty or "level_m" not in df.columns:
+            continue
+        monthly = (
+            df.dropna(subset=["level_m"])
+            .set_index("date")["level_m"]
+            .resample("MS")
+            .mean()
+        )
+        if len(monthly) < 24:
+            continue
+        clim = monthly.groupby(monthly.index.month).agg(["mean", "std"])
+        window = monthly.iloc[-MONTHS_SHOWN:]
+        rows = []
+        for ts, obs in window.items():
+            c = clim.loc[ts.month]
+            rows.append(
+                {
+                    "m": ts.strftime("%Y-%m"),
+                    "obs": None if pd.isna(obs) else round(obs, 2),
+                    "mean": round(c["mean"], 2),
+                    "lo": round(c["mean"] - c["std"], 2),
+                    "hi": round(c["mean"] + c["std"], 2),
+                }
+            )
+        latest = window.dropna()
+        z = None
+        if len(latest):
+            ts, obs = latest.index[-1], latest.iloc[-1]
+            c = clim.loc[ts.month]
+            if c["std"] > 0:
+                z = round((obs - c["mean"]) / c["std"], 1)
+        panels.append({"label": label, "note": note, "z": z, "rows": rows})
+    return panels
 
 
 def _headline():
@@ -137,10 +215,20 @@ TEMPLATE = """<!DOCTYPE html>
  .card .v {{ font-size: 1.6rem; font-weight: 600; }}
  .card .l {{ color: #666; font-size: .8rem; }} .card .s {{ color: #666;
          font-size: .8rem; margin-top: .2rem; }}
- canvas {{ max-height: 380px; }}
+ canvas.main {{ max-height: 380px; }}
+ .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 2rem; }}
+ .panel h3 {{ font-size: .95rem; margin: 0 0 .1rem; }}
+ .panel .note {{ color: #666; font-size: .78rem; margin: 0 0 .4rem; }}
+ .panel canvas {{ max-height: 190px; }}
+ .z {{ font-weight: 600; padding: .05rem .45rem; border-radius: 10px;
+      font-size: .78rem; }}
+ .zlow {{ background: #fde8e8; color: #a32d2d; }}
+ .zhigh {{ background: #e4f2e6; color: #2c6b33; }}
+ .zmid {{ background: #eee; color: #555; }}
  table {{ border-collapse: collapse; font-size: .85rem; }}
  td, th {{ border: 1px solid #ddd; padding: .35rem .7rem; text-align: left; }}
  .meta {{ color: #888; font-size: .75rem; margin-top: 3rem; }}
+ .hint {{ color: #666; font-size: .85rem; }}
 </style>
 </head>
 <body>
@@ -148,28 +236,40 @@ TEMPLATE = """<!DOCTYPE html>
 <div class="cards">{cards}</div>
 
 <h2>Niño 3.4 weekly anomaly — 2026 vs El Niño analogue years</h2>
-<p style="color:#666;font-size:.85rem">Weeks since 1 Jan of onset year. The
-southern Africa rainy season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
-<canvas id="enso"></canvas>
+<p class="hint">Weeks since 1 Jan of onset year. The southern Africa rainy
+season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
+<canvas id="enso" class="main"></canvas>
 
 <h2>Lake Kariba water level</h2>
-<p style="color:#666;font-size:.85rem">Operating band {kmin}–{kmax} m
-(usable storage 0–100%).</p>
-<canvas id="kariba"></canvas>
+<p class="hint">Operating band {kmin}–{kmax} m (usable storage 0–100%).</p>
+<canvas id="kariba" class="main"></canvas>
+
+<h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
+<p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
+snapshots (gaps where no snapshot exists). Cuts here precede load shedding
+and smelter curtailment.</p>
+<canvas id="turbine" class="main"></canvas>
+
+<h2>Regional water bodies vs seasonal normal</h2>
+<p class="hint">Monthly mean level (solid) against that calendar month's
+full-history normal ±1σ (band). Chip = latest month's z-score.</p>
+<div class="grid" id="panels"></div>
 
 <h2>Data status</h2>
 {status_table}
-<p class="meta">Generated {stamp} · sources: NOAA CPC, Zambezi River Authority,
-NASA GSFC Global Water Monitor, DAHITI (DGFI-TUM)</p>
+<p class="meta">Generated {stamp} · sources: NOAA CPC, Zambezi River Authority
+(live + Internet Archive), NASA GSFC Global Water Monitor, DAHITI (DGFI-TUM)</p>
 <script>
 const ensoData = {enso_json};
 const karibaData = {kariba_json};
+const turbineData = {turbine_json};
+const panels = {panels_json};
 const palette = ['#999','#c58','#58a','#a85','#d33'];
+
 if (ensoData) {{
-  const years = Object.keys(ensoData);
   new Chart(document.getElementById('enso'), {{
     type: 'line',
-    data: {{ datasets: years.map((y, i) => ({{
+    data: {{ datasets: Object.keys(ensoData).map((y, i) => ({{
       label: y, data: ensoData[y], parsing: false,
       borderColor: y === '2026' ? '#d33' : palette[i % 4],
       borderWidth: y === '2026' ? 3 : 1.2, pointRadius: 0, tension: .3
@@ -180,21 +280,67 @@ if (ensoData) {{
     }} }}
   }});
 }}
-const kSets = Object.entries(karibaData).map(([label, pts], i) => ({{
-  label, data: pts.map(p => ({{x: p.x, y: p.y}})),
+
+const kSets = Object.entries(karibaData).map(([label, pts]) => ({{
+  label, data: pts,
   borderColor: label.includes('ZRA') ? '#d33' : '#58a',
   borderWidth: label.includes('ZRA') ? 2.5 : 1.2, pointRadius: 0, tension: .1
 }}));
 if (kSets.length) {{
   new Chart(document.getElementById('kariba'), {{
-    type: 'line',
-    data: {{ datasets: kSets }},
+    type: 'line', data: {{ datasets: kSets }},
     options: {{ scales: {{
       x: {{ type: 'timeseries', ticks: {{ maxTicksLimit: 12 }} }},
       y: {{ title: {{ display: true, text: 'level (m asl)' }} }}
     }} }}
   }});
 }}
+
+if (turbineData) {{
+  new Chart(document.getElementById('turbine'), {{
+    data: {{ datasets: [
+      {{ type: 'scatter', label: 'daily', data: turbineData.daily,
+        backgroundColor: '#58a', pointRadius: 1.6 }},
+      {{ type: 'line', label: '30-day mean', data: turbineData.rolling,
+        borderColor: '#d33', borderWidth: 2, pointRadius: 0, tension: .2,
+        spanGaps: 1000*3600*24*45 }}
+    ] }},
+    options: {{ scales: {{
+      x: {{ type: 'timeseries', ticks: {{ maxTicksLimit: 12 }} }},
+      y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
+    }} }}
+  }});
+}}
+
+const grid = document.getElementById('panels');
+panels.forEach((p, idx) => {{
+  const div = document.createElement('div');
+  div.className = 'panel';
+  let chip = '';
+  if (p.z !== null) {{
+    const cls = p.z <= -1 ? 'zlow' : (p.z >= 1 ? 'zhigh' : 'zmid');
+    chip = ` <span class="z ${{cls}}">${{p.z > 0 ? '+' : ''}}${{p.z}}σ</span>`;
+  }}
+  div.innerHTML = `<h3>${{p.label}}${{chip}}</h3><p class="note">${{p.note}}</p>` +
+                  `<canvas id="panel${{idx}}"></canvas>`;
+  grid.appendChild(div);
+  const labels = p.rows.map(r => r.m);
+  new Chart(div.querySelector('canvas'), {{
+    type: 'line',
+    data: {{ labels, datasets: [
+      {{ label: 'hi', data: p.rows.map(r => r.hi), borderWidth: 0,
+        pointRadius: 0, fill: '+1', backgroundColor: 'rgba(120,150,190,.18)' }},
+      {{ label: 'lo', data: p.rows.map(r => r.lo), borderWidth: 0, pointRadius: 0 }},
+      {{ label: 'normal', data: p.rows.map(r => r.mean), borderColor: '#aaa',
+        borderDash: [4,3], borderWidth: 1, pointRadius: 0 }},
+      {{ label: 'observed', data: p.rows.map(r => r.obs), borderColor: '#d33',
+        borderWidth: 2, pointRadius: 0, spanGaps: true }}
+    ] }},
+    options: {{ plugins: {{ legend: {{ display: false }} }},
+      scales: {{ x: {{ ticks: {{ maxTicksLimit: 6 }} }},
+                y: {{ title: {{ display: true, text: 'm asl' }} }} }} }}
+  }});
+}});
 </script>
 </body>
 </html>
@@ -213,6 +359,8 @@ def build():
         cards=cards,
         enso_json=json.dumps(_enso_tracker()),
         kariba_json=json.dumps(_kariba_series()),
+        turbine_json=json.dumps(_turbine_series()),
+        panels_json=json.dumps(_regional_panels()),
         status_table=status_table,
         stamp=datetime.now().strftime("%Y-%m-%d %H:%M"),
         kmin=KARIBA_MIN_OPERATING_M,

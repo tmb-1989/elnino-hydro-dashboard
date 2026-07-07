@@ -87,16 +87,27 @@ def fetch_lake_levels(today=None) -> pd.DataFrame:
     return save_series(df, "kariba_level_zra")
 
 
-def fetch_reservoir_data(today=None) -> pd.DataFrame:
-    """Parse the reservoir-data table (current month x 3 years).
+def _field_for(name: str):
+    """Map a subheader label to a tidy field name (tolerant of old layouts)."""
+    if "turbine" in name:
+        return "turbine_discharge_m3s"
+    if "storage" in name:
+        return "live_storage_bcm"
+    if "percent" in name or name == "%full":
+        return "pct_full"
+    if name.startswith("lake") or "level" in name:
+        return "level_m"
+    return None
+
+
+def parse_reservoir_html(html: str) -> pd.DataFrame:
+    """Parse the reservoir-data table (current month x 3 years) to a wide frame.
 
     Header row 0 carries month-year labels with colspans, e.g.
     Day | July 2024 (2 cols) | July 2025 (2 cols) | July 2026 (4 cols);
-    subheader row names the columns within each year group.
+    a subheader row names the columns within each year group.
     """
-    resp = _get(RESERVOIR_URL)
-    snapshot_raw(resp.content, "zra_reservoir_data", "html")
-    soup = BeautifulSoup(resp.text, "html.parser")
+    soup = BeautifulSoup(html, "html.parser")
     table = soup.find("table")
     if table is None:
         raise ValueError("ZRA reservoir-data page: no table found")
@@ -107,10 +118,20 @@ def fetch_reservoir_data(today=None) -> pd.DataFrame:
     for cell in header[1:]:
         label = cell.get_text(strip=True)
         span = int(cell.get("colspan", 1))
-        month_start = datetime.strptime(label, "%B %Y")
+        month_start = None
+        for fmt in ("%B %Y", "%b %Y", "%B, %Y"):
+            try:
+                month_start = datetime.strptime(label, fmt)
+                break
+            except ValueError:
+                continue
+        if month_start is None:
+            raise ValueError(f"ZRA reservoir-data: unparseable month header {label!r}")
         groups.append((month_start, span))
 
     sub = [c.get_text(strip=True).lower() for c in trs[1].find_all(["td", "th"])]
+    if sub and sub[0] == "day":  # some layouts repeat the Day column here
+        sub = sub[1:]
     col_names, i = [], 0
     for month_start, span in groups:
         names = sub[i : i + span]
@@ -118,7 +139,7 @@ def fetch_reservoir_data(today=None) -> pd.DataFrame:
         col_names.append((month_start, names))
 
     rows = []
-    for tr in trs[3:]:
+    for tr in trs[2:]:
         cells = [c.get_text(strip=True) for c in tr.find_all(["td", "th"])]
         if not cells or not cells[0].isdigit():
             continue
@@ -134,12 +155,7 @@ def fetch_reservoir_data(today=None) -> pd.DataFrame:
                     date = month_start.replace(day=day_no)
                 except ValueError:
                     continue
-                field = {
-                    "lake": "level_m",
-                    "percent": "pct_full",
-                    "live storage": "live_storage_bcm",
-                    "turbine": "turbine_discharge_m3s",
-                }.get(name)
+                field = _field_for(name)
                 if field:
                     rows.append({"date": date, "field": field, "value": val})
     df = pd.DataFrame(rows)
@@ -147,6 +163,13 @@ def fetch_reservoir_data(today=None) -> pd.DataFrame:
         raise ValueError("ZRA reservoir-data page: table parsed to zero rows")
     wide = df.pivot_table(index="date", columns="field", values="value").reset_index()
     wide.columns.name = None
+    return wide
+
+
+def fetch_reservoir_data(today=None) -> pd.DataFrame:
+    resp = _get(RESERVOIR_URL)
+    snapshot_raw(resp.content, "zra_reservoir_data", "html")
+    wide = parse_reservoir_html(resp.text)
     return save_series(wide, "kariba_reservoir_zra")
 
 
