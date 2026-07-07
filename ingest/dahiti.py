@@ -13,9 +13,29 @@ import requests
 from config import SERIES, USER_AGENT, WATCHLIST, dahiti_api_key
 from storage import save_series
 
-BASE = "https://dahiti.dgfi.tum.de/api/v1"
+BASE = "https://dahiti.dgfi.tum.de/api/v2"
 
-COUNTRIES = ["Zambia", "Zimbabwe", "Mozambique", "Malawi", "Congo", "Tanzania"]
+# v2 API takes TLD country codes; cd = DR Congo
+COUNTRIES = ["zm", "zw", "mz", "mw", "cd", "tz"]
+
+# Curated virtual stations (from coverage_audit + coordinate checks, Jul 2026).
+# Name-matching is unreliable: e.g. "Kafue, River" has 25+ stations and
+# "Mweru Mantipa" is a different lake. dahiti_id -> series name suffix.
+STATIONS = {
+    "kariba": [31],
+    "cahora_bassa": [209],
+    "mweru": [217],
+    "malawi": [23],
+    "tanganyika": [25],
+    # No station on the Itezhi-Tezhi reservoir surface (candidates read
+    # ~985m = tailwater below the dam vs reservoir band 1006-1031m).
+    # 38838 is dense (2008-, multi-mission) just below the dam: a proxy for
+    # ITT releases into the Kafue cascade, not for storage.
+    "itezhi_tezhi_tailwater": [38838],
+    # Upper Zambezi flood signal; leads Kariba inflows by weeks-months.
+    # (5174/5175 dropped: dead missions, series end 2016 and 2010.)
+    "barotse_floodplain": [3241],
+}
 
 
 class MissingKey(RuntimeError):
@@ -37,12 +57,15 @@ def _post(endpoint: str, **params):
     )
     resp.raise_for_status()
     try:
-        return resp.json()
+        payload = resp.json()
     except json.JSONDecodeError:
         raise RuntimeError(
             f"DAHITI {endpoint}: non-JSON response (bad API key?): "
             f"{resp.text[:200]!r}"
         )
+    if isinstance(payload, dict) and payload.get("code") not in (None, 200):
+        raise RuntimeError(f"DAHITI {endpoint}: {payload.get('message')}")
+    return payload
 
 
 def list_targets(**filters) -> pd.DataFrame:
@@ -54,9 +77,16 @@ def water_level(dahiti_id) -> pd.DataFrame:
     data = _post("download-water-level", dahiti_id=dahiti_id, format="json")
     payload = data.get("data", data) if isinstance(data, dict) else data
     df = pd.DataFrame(payload)
-    df = df.rename(columns={"datetime": "date", "water_level": "level_m"})
+    df = df.rename(
+        columns={
+            "datetime": "date",
+            "wse": "level_m",        # water surface elevation (v2)
+            "wse_u": "error_m",
+            "water_level": "level_m",  # older field name, just in case
+        }
+    )
     df["date"] = pd.to_datetime(df["date"])
-    return df
+    return df[["date", "level_m"] + (["error_m"] if "error_m" in df.columns else [])]
 
 
 def coverage_audit() -> pd.DataFrame:
@@ -92,16 +122,21 @@ def coverage_audit() -> pd.DataFrame:
 
 
 def run():
-    audit = coverage_audit()
-    if audit.empty:
-        return {"status": "no matches / no key"}
-    pulled = []
-    for _, row in audit.iterrows():
-        df = water_level(row["dahiti_id"])
-        name = f"altimetry_dahiti_{row['watchlist_id']}_{row['dahiti_id']}"
-        save_series(df, name)
-        pulled.append({"series": name, "rows": len(df), "last": str(df["date"].max())})
-    return {"targets_matched": len(audit), "pulled": pulled}
+    out = {}
+    for wid, ids in STATIONS.items():
+        for did in ids:
+            name = f"altimetry_dahiti_{wid}_{did}"
+            try:
+                df = water_level(did)
+            except Exception as exc:
+                out[name] = f"FAILED: {exc}"
+                continue
+            saved = save_series(df, name)
+            last = saved.iloc[-1]
+            out[name] = (
+                f"{len(saved)} rows, last {last['date'].date()} = {last['level_m']:.2f}m"
+            )
+    return out
 
 
 if __name__ == "__main__":
