@@ -1,0 +1,35 @@
+"""Weekly refresh: pull all sources, rebuild the dashboard.
+
+Each ingestor fails independently — a broken scraper must not block the rest.
+"""
+import traceback
+
+import build_dashboard
+from ingest import dahiti, enso, nasa_gwm, zra
+from storage import status
+
+
+def main():
+    results = {}
+    for name, module in [
+        ("enso", enso),
+        ("zra", zra),
+        ("nasa_gwm", nasa_gwm),
+        ("dahiti", dahiti),
+    ]:
+        try:
+            results[name] = module.run()
+            print(f"[ok]   {name}: {results[name]}")
+        except dahiti.MissingKey as exc:
+            print(f"[skip] {name}: {exc}")
+        except Exception:
+            print(f"[FAIL] {name}:")
+            traceback.print_exc()
+
+    path = build_dashboard.build()
+    print(f"[ok]   dashboard -> {path}")
+    print(status().to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()
