@@ -205,6 +205,7 @@ TEMPLATE = """<!DOCTYPE html>
 <title>El Niño → southern Africa hydro monitor</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3"></script>
 <style>
  body {{ font-family: -apple-system, Helvetica, sans-serif; margin: 2rem auto;
         max-width: 1100px; color: #1a1a1a; }}
@@ -241,7 +242,11 @@ season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
 <canvas id="enso" class="main"></canvas>
 
 <h2>Lake Kariba water level</h2>
-<p class="hint">Operating band {kmin}–{kmax} m (usable storage 0–100%).</p>
+<p class="hint">Operating band {kmin}–{kmax} m (usable storage 0–100%). Stress
+bands are empirical, from the 2019–2024 record: 30-day mean turbine discharge
+below 800 m³/s (heavy rationing, deep load shedding) occurred at levels
+475.7–479.5m; deep cuts &lt;500 m³/s clustered at 476–477.4m. Amber = levels
+where allocation cuts and load shedding historically began.</p>
 <canvas id="kariba" class="main"></canvas>
 
 <h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
@@ -289,10 +294,35 @@ const kSets = Object.entries(karibaData).map(([label, pts]) => ({{
 if (kSets.length) {{
   new Chart(document.getElementById('kariba'), {{
     type: 'line', data: {{ datasets: kSets }},
-    options: {{ scales: {{
-      x: {{ type: 'timeseries', ticks: {{ maxTicksLimit: 12 }} }},
-      y: {{ title: {{ display: true, text: 'level (m asl)' }} }}
-    }} }}
+    options: {{
+      scales: {{
+        x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
+        y: {{ title: {{ display: true, text: 'level (m asl)' }},
+             suggestedMin: 474, suggestedMax: 489.5 }}
+      }},
+      plugins: {{ annotation: {{ annotations: {{
+        severe: {{ type: 'box', yMin: {kmin}, yMax: 478,
+          backgroundColor: 'rgba(214,69,65,.10)', borderWidth: 0,
+          label: {{ display: true, content: 'severe rationing zone (2019/22/24 troughs)',
+                   position: {{ x: 'start', y: 'center' }},
+                   color: '#a32d2d', font: {{ size: 11 }} }} }},
+        amber: {{ type: 'box', yMin: 478, yMax: 481,
+          backgroundColor: 'rgba(239,159,39,.10)', borderWidth: 0,
+          label: {{ display: true, content: 'allocation cuts / load-shedding risk',
+                   position: {{ x: 'start', y: 'center' }},
+                   color: '#854f0b', font: {{ size: 11 }} }} }},
+        minop: {{ type: 'line', yMin: {kmin}, yMax: {kmin},
+          borderColor: '#a32d2d', borderWidth: 1.5, borderDash: [6,4],
+          label: {{ display: true, content: 'min operating level {kmin}m — generation halts',
+                   position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+                   color: '#a32d2d', font: {{ size: 11 }} }} }},
+        full: {{ type: 'line', yMin: {kmax}, yMax: {kmax},
+          borderColor: '#2c6b33', borderWidth: 1.5, borderDash: [6,4],
+          label: {{ display: true, content: 'full — max operating level {kmax}m',
+                   position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+                   color: '#2c6b33', font: {{ size: 11 }} }} }}
+      }} }} }}
+    }}
   }});
 }}
 
@@ -306,7 +336,7 @@ if (turbineData) {{
         spanGaps: 1000*3600*24*45 }}
     ] }},
     options: {{ scales: {{
-      x: {{ type: 'timeseries', ticks: {{ maxTicksLimit: 12 }} }},
+      x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
       y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
     }} }}
   }});

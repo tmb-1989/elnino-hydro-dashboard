@@ -163,6 +163,17 @@ def parse_reservoir_html(html: str) -> pd.DataFrame:
         raise ValueError("ZRA reservoir-data page: table parsed to zero rows")
     wide = df.pivot_table(index="date", columns="field", values="value").reset_index()
     wide.columns.name = None
+    # Plausibility guards: the ZRA tables contain occasional transcription
+    # typos (e.g. 467.47 for 476.47 on 2024-09-30). Null, don't guess.
+    bounds = {
+        "level_m": (470, 492),
+        "pct_full": (0, 100),
+        "live_storage_bcm": (0, 70),
+        "turbine_discharge_m3s": (0, 3000),
+    }
+    for col, (lo, hi) in bounds.items():
+        if col in wide.columns:
+            wide.loc[(wide[col] < lo) | (wide[col] > hi), col] = None
     return wide
 
 
