@@ -95,7 +95,7 @@ def _turbine_series():
         return None
     daily = td.set_index("date")["turbine_discharge_m3s"]
     roll = daily.rolling("30D").mean()
-    return {
+    out = {
         "daily": [
             {"x": str(d.date()), "y": round(v, 0)} for d, v in daily.items()
         ],
@@ -103,6 +103,13 @@ def _turbine_series():
             {"x": str(d.date()), "y": round(v, 0)} for d, v in roll.items()
         ],
     }
+    gen = model.implied_generation()
+    if not gen.empty:
+        mw = gen.set_index("date")["implied_mw"].rolling("30D").mean()
+        out["implied_mw"] = [
+            {"x": str(d.date()), "y": round(v, 0)} for d, v in mw.items()
+        ]
+    return out
 
 
 def _regional_panels():
@@ -335,6 +342,18 @@ def _headline():
                     "sub": str(last["date"].date()),
                 }
             )
+    gen = model.implied_generation()
+    if not gen.empty:
+        last = gen.iloc[-1]
+        annual_gwh = last["implied_mw"] * 24 * 365 / 1000
+        cards.append(
+            {
+                "label": "Implied Kariba generation",
+                "value": f"{last['implied_mw']:.0f} MW",
+                "sub": (f"{last['utilization']:.0f}% of nameplate · "
+                        f"≈{annual_gwh:,.0f} GWh/yr run-rate"),
+            }
+        )
     return cards
 
 
@@ -413,7 +432,11 @@ the October init.</p>
 <canvas id="turbine" class="main"></canvas>
 <p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
 snapshots (gaps where no snapshot exists). Cuts here precede load shedding
-and smelter curtailment.</p>
+and smelter curtailment. Implied generation (right axis) = discharge × head
+× 0.90 efficiency, head = level − 390m tailwater — constants validated
+against rated unit specs (180MW at 227.6 m³/s, 89m head); capped at the
+2,130MW nameplate. Head effect: the same discharge yields ~8% less power
+at 476m than at 484m.</p>
 
 <h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
 <div class="grid" id="rain"></div>
@@ -534,18 +557,29 @@ if (outlook) {{
 }}
 
 if (turbineData) {{
+  const tSets = [
+    {{ type: 'scatter', label: 'daily discharge', data: turbineData.daily,
+      backgroundColor: '#58a', pointRadius: 1.6, yAxisID: 'y' }},
+    {{ type: 'line', label: '30-day mean discharge', data: turbineData.rolling,
+      borderColor: '#d33', borderWidth: 2, pointRadius: 0, tension: .2,
+      spanGaps: 1000*3600*24*45, yAxisID: 'y' }}
+  ];
+  const tScales = {{
+    x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
+    y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
+  }};
+  if (turbineData.implied_mw) {{
+    tSets.push({{ type: 'line', label: 'implied generation (30d, MW)',
+      data: turbineData.implied_mw, borderColor: '#2c6b33', borderWidth: 2,
+      borderDash: [5,3], pointRadius: 0, tension: .2,
+      spanGaps: 1000*3600*24*45, yAxisID: 'y2' }});
+    tScales.y2 = {{ position: 'right', beginAtZero: true, max: 2130,
+      title: {{ display: true, text: 'implied MW (nameplate 2,130)' }},
+      grid: {{ drawOnChartArea: false }} }};
+  }}
   new Chart(document.getElementById('turbine'), {{
-    data: {{ datasets: [
-      {{ type: 'scatter', label: 'daily', data: turbineData.daily,
-        backgroundColor: '#58a', pointRadius: 1.6 }},
-      {{ type: 'line', label: '30-day mean', data: turbineData.rolling,
-        borderColor: '#d33', borderWidth: 2, pointRadius: 0, tension: .2,
-        spanGaps: 1000*3600*24*45 }}
-    ] }},
-    options: {{ scales: {{
-      x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
-      y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
-    }} }}
+    data: {{ datasets: tSets }},
+    options: {{ scales: tScales }}
   }});
 }}
 

@@ -32,6 +32,29 @@ FIRST_LEVEL_SEASON = 1992
 SEED = 20260708
 
 
+# Kariba implied generation: P[MW] = g·Q·H·η/1000, H = level − tailwater.
+# Tailwater 390m and η=0.90 are validated against rated unit specs
+# (KNBE: 180MW at 227.6 m³/s, 89m head -> η=0.906; gross head range 85–106.5m
+# over the 475.5–488.5m operating band). Nameplate 2,130MW = North 1,080 +
+# South 1,050 (post-2018 uprates; discharge record starts 2019).
+KARIBA_TAILWATER_M = 390.0
+KARIBA_EFF = 0.90
+KARIBA_CAPACITY_MW = 2130.0
+
+
+def implied_generation() -> pd.DataFrame:
+    """Daily implied Kariba output (MW) from discharge x head x efficiency."""
+    df = load_series("kariba_reservoir_zra")
+    if df.empty or "turbine_discharge_m3s" not in df.columns:
+        return pd.DataFrame()
+    d = df.dropna(subset=["turbine_discharge_m3s", "level_m"]).copy()
+    head = d["level_m"] - KARIBA_TAILWATER_M
+    mw = 9.81 * d["turbine_discharge_m3s"] * head * KARIBA_EFF / 1000.0
+    d["implied_mw"] = np.minimum(mw, KARIBA_CAPACITY_MW).round(0)
+    d["utilization"] = (d["implied_mw"] / KARIBA_CAPACITY_MW * 100).round(1)
+    return d[["date", "implied_mw", "utilization"]]
+
+
 # ------------------------------------------------------------- inputs ----
 
 def merged_level_daily() -> pd.Series:
