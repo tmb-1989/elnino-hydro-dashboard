@@ -219,6 +219,62 @@ def _rain_tracker():
     return basins
 
 
+MONTH_ABBR = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _seas5_panels():
+    """Per basin: ensemble ratio distribution per init month + tercile shares."""
+    out = {}
+    for basin, label in [("kariba", "Kariba catchment"), ("kafue", "Kafue catchment")]:
+        df = load_series(f"seas5_{basin}")
+        if df.empty:
+            continue
+        # observed 2023/24 outcome as a benchmark ratio vs CHIRPS median
+        rain = load_series(f"rain_{basin}_daily")
+        bench = None
+        if not rain.empty:
+            sel = rain[(rain["date"] >= "2023-11-01") & (rain["date"] <= "2024-03-31")]
+            totals = []
+            for y in range(1982, 2021):
+                s = rain[(rain["date"] >= f"{y}-11-01") & (rain["date"] <= f"{y+1}-03-31")]
+                if len(s) > 140:
+                    totals.append(s["precip_mm"].sum())
+            if totals and len(sel) > 140:
+                bench = round(100 * sel["precip_mm"].sum() / pd.Series(totals).median(), 1)
+        inits = []
+        for init, grp in df.groupby("date"):
+            r = grp["ratio"].to_numpy() * 100
+            months = str(grp["months_covered"].iloc[0]).split(",")
+            entry = {
+                "label": f"{MONTH_ABBR[init.month]} {init.year}",
+                "cover": f"{MONTH_ABBR[int(months[0])]}–{MONTH_ABBR[int(months[-1])]}",
+                "p10": round(float(pd.Series(r).quantile(.10)), 1),
+                "p25": round(float(pd.Series(r).quantile(.25)), 1),
+                "p50": round(float(pd.Series(r).quantile(.50)), 1),
+                "p75": round(float(pd.Series(r).quantile(.75)), 1),
+                "p90": round(float(pd.Series(r).quantile(.90)), 1),
+            }
+            if "climo_p33_ratio" in grp.columns and pd.notna(grp["climo_p33_ratio"].iloc[0]):
+                lo = grp["climo_p33_ratio"].iloc[0] * 100
+                hi = grp["climo_p67_ratio"].iloc[0] * 100
+                entry["dry_share"] = round(100 * float((r < lo).mean()))
+                entry["wet_share"] = round(100 * float((r > hi).mean()))
+            inits.append((init, entry))
+        inits.sort(key=lambda t: t[0])
+        latest_init, latest = inits[-1]
+        members = (
+            df[df["date"] == latest_init]["ratio"].to_numpy() * 100
+        ).round(1).tolist()
+        out[basin] = {
+            "label": label,
+            "bench_2324": bench,
+            "inits": [e for _, e in inits],
+            "latest_members": members,
+        }
+    return out
+
+
 def _headline():
     cards = []
     nino = load_series("enso_nino_weekly")
@@ -342,6 +398,16 @@ behaviour over 1992–2026, not reservoir physics. From current level
 {cur_level}m, projected season-start (Nov 1) ≈ {l_nov}m. Bars =
 10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
 {outlook_table}
+
+<h2>SEAS5 seasonal forecast — ensemble view</h2>
+<div class="grid" id="seas5"></div>
+<p class="hint">Each column: one forecast initialisation — box = 25th–75th
+percentile of the 51-member ensemble's Nov–Mar rainfall (as % of the model's
+own 1993–2016 climatology for the covered months), whiskers 10th–90th, dots =
+individual members (latest init only). Solid grey line = normal (100%);
+dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
+Early inits cover only part of the season; coverage extends monthly through
+the October init.</p>
 
 <h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
 <canvas id="turbine" class="main"></canvas>
@@ -483,6 +549,62 @@ if (turbineData) {{
   }});
 }}
 
+const seas5Data = {seas5_json};
+const s5grid = document.getElementById('seas5');
+Object.entries(seas5Data).forEach(([basin, cfg]) => {{
+  const div = document.createElement('div');
+  div.className = 'panel';
+  const last = cfg.inits[cfg.inits.length - 1];
+  let shares = '';
+  if (last.dry_share !== undefined)
+    shares = `${{last.dry_share}}% of members in the dry tercile, ` +
+             `${{last.wet_share}}% wet`;
+  div.innerHTML = `<h3>${{cfg.label}}</h3>` +
+    `<p class="note">latest init covers ${{last.cover}} · ${{shares}}</p><canvas></canvas>`;
+  s5grid.appendChild(div);
+  const n = cfg.inits.length;
+  const jit = i => (i % 7 - 3) * 0.055;
+  new Chart(div.querySelector('canvas'), {{
+    data: {{
+      labels: cfg.inits.map(e => e.label),
+      datasets: [
+        {{ type: 'bar', label: 'p10–p90',
+          data: cfg.inits.map(e => [e.p10, e.p90]),
+          backgroundColor: 'rgba(120,150,190,.25)', barPercentage: .5 }},
+        {{ type: 'bar', label: 'p25–p75',
+          data: cfg.inits.map(e => [e.p25, e.p75]),
+          backgroundColor: 'rgba(120,150,190,.55)', barPercentage: .5,
+          grouped: false }},
+        {{ type: 'scatter', label: 'median',
+          data: cfg.inits.map(e => e.p50),
+          backgroundColor: '#1a1a1a', pointStyle: 'rectRot', pointRadius: 4 }},
+        {{ type: 'scatter', label: 'members (latest)',
+          data: cfg.latest_members.map((v, i) => ({{x: n - 1 + jit(i), y: v}})),
+          backgroundColor: 'rgba(24,95,165,.5)', pointRadius: 2 }}
+      ]
+    }},
+    options: {{
+      plugins: {{
+        legend: {{ display: false }},
+        annotation: {{ annotations: {{
+          normal: {{ type: 'line', yMin: 100, yMax: 100,
+            borderColor: '#888', borderWidth: 1 }},
+          drought: cfg.bench_2324 === null ? undefined : {{
+            type: 'line', yMin: cfg.bench_2324, yMax: cfg.bench_2324,
+            borderColor: '#a32d2d', borderWidth: 1.2, borderDash: [5,4],
+            label: {{ display: true, content: '2023/24 observed',
+              position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+              color: '#a32d2d', font: {{ size: 10 }} }} }}
+        }} }}
+      }},
+      scales: {{
+        x: {{ offset: true }},
+        y: {{ title: {{ display: true, text: '% of climatology' }} }}
+      }}
+    }}
+  }});
+}});
+
 const rainData = {rain_json};
 const rainGrid = document.getElementById('rain');
 const seasonTick = d => {{
@@ -605,6 +727,7 @@ def build():
         l_nov=outlook["l_nov_median"] if outlook else "",
         enso_json=json.dumps(_enso_tracker()),
         rain_json=json.dumps(_rain_tracker()),
+        seas5_json=json.dumps(_seas5_panels()),
         kariba_json=json.dumps(_kariba_series()),
         turbine_json=json.dumps(_turbine_series()),
         panels_json=json.dumps(_regional_panels()),

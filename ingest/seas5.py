@@ -158,7 +158,9 @@ def run():
         fcst, months = _basin_member_totals(fcst_path, month, basin)
         hind, _ = _basin_member_totals(hind_path, month, basin)
         fcst = fcst.reshape(-1)          # members
-        climo = float(hind.mean())       # mean over years & members
+        hind_flat = hind.reshape(-1)     # hindcast years x members
+        climo = float(hind_flat.mean())
+        p33, p67 = np.percentile(hind_flat, [33.3, 66.7])
         rows = pd.DataFrame(
             {
                 "date": init_date,
@@ -166,6 +168,9 @@ def run():
                 "fcst_mm": np.round(fcst, 1),
                 "climo_mm": round(climo, 1),
                 "ratio": np.round(fcst / climo, 3),
+                # hindcast terciles as ratios, for below/above-normal shares
+                "climo_p33_ratio": round(float(p33) / climo, 3),
+                "climo_p67_ratio": round(float(p67) / climo, 3),
                 "months_covered": ",".join(str(m) for m in months),
             }
         )
