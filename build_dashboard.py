@@ -518,7 +518,7 @@ dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
 Early inits cover only part of the season; coverage extends monthly through
 the October init.</p>
 
-<h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
+<h2>Kariba turbine discharge</h2>
 <canvas id="turbine" class="main"></canvas>
 <p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
 snapshots (gaps where no snapshot exists). Cuts here precede load shedding
