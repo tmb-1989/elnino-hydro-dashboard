@@ -282,6 +282,23 @@ def _seas5_panels():
     return out
 
 
+def _copper_series():
+    out = {}
+    drc = load_series("copper_drc_production")
+    if not drc.empty:
+        out["DRC copper production (BCC)"] = [
+            {"x": str(r.date.date()), "y": round(r.copper_t / 1000, 1)}
+            for r in drc.itertuples() if pd.notna(r.copper_t)
+        ]
+    zm = load_series("copper_zambia_exports")
+    if not zm.empty:
+        out["Zambia refined Cu exports (ZamStats)"] = [
+            {"x": str(r.date.date()), "y": round(r.volume_kt, 1)}
+            for r in zm.itertuples() if pd.notna(r.volume_kt)
+        ]
+    return out
+
+
 def _headline():
     cards = []
     nino = load_series("enso_nino_weekly")
@@ -342,6 +359,19 @@ def _headline():
                     "sub": str(last["date"].date()),
                 }
             )
+    zm = load_series("copper_zambia_exports")
+    if not zm.empty:
+        last = zm.dropna(subset=["volume_kt"]).iloc[-1]
+        sub = str(f"{last['date']:%b %Y}")
+        if pd.notna(last.get("earnings_kzmw_bn")):
+            sub += f" · K{last['earnings_kzmw_bn']:.1f}bn earnings"
+        cards.append(
+            {
+                "label": "Zambia refined Cu exports",
+                "value": f"{last['volume_kt']:.1f} kt",
+                "sub": sub,
+            }
+        )
     gen = model.implied_generation()
     if not gen.empty:
         last = gen.iloc[-1]
@@ -450,6 +480,15 @@ whether the El Niño rainfall deficit is materialising.</p>
 <div class="grid" id="panels"></div>
 <p class="hint">Monthly mean level (solid) against that calendar month's
 full-history normal ±1σ (band). Chip = latest month's z-score.</p>
+
+<h2>Copper output — the credit transmission endpoint</h2>
+<canvas id="copper" class="main"></canvas>
+<p class="hint">DRC: monthly mine production from the BCC statistics
+bulletin (Tableau I.2; ~4–6 month lag; monthly detail verified against
+annual totals). Zambia: refined copper export volumes from ZamStats posts
+and Monthly bulletins (~1–2 month lag) — the FX-receipts series, and the one
+that reacts first to smelter curtailment. Watch Zambia exports against the
+implied-generation series above during power stress.</p>
 
 <h2>Data status</h2>
 {status_table}
@@ -687,6 +726,22 @@ Object.entries(rainData).forEach(([basin, cfg], bi) => {{
   }});
 }});
 
+const copperData = {copper_json};
+if (Object.keys(copperData).length) {{
+  new Chart(document.getElementById('copper'), {{
+    type: 'line',
+    data: {{ datasets: Object.entries(copperData).map(([label, pts], i) => ({{
+      label, data: pts,
+      borderColor: label.startsWith('DRC') ? '#58a' : '#d33',
+      borderWidth: 2, pointRadius: 1.5, tension: .25
+    }})) }},
+    options: {{ scales: {{
+      x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
+      y: {{ title: {{ display: true, text: 'kt / month' }}, beginAtZero: true }}
+    }} }}
+  }});
+}}
+
 const grid = document.getElementById('panels');
 panels.forEach((p, idx) => {{
   const div = document.createElement('div');
@@ -762,6 +817,7 @@ def build():
         enso_json=json.dumps(_enso_tracker()),
         rain_json=json.dumps(_rain_tracker()),
         seas5_json=json.dumps(_seas5_panels()),
+        copper_json=json.dumps(_copper_series()),
         kariba_json=json.dumps(_kariba_series()),
         turbine_json=json.dumps(_turbine_series()),
         panels_json=json.dumps(_regional_panels()),
