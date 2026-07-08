@@ -110,6 +110,13 @@ def _turbine_series():
         out["implied_mw"] = [
             {"x": str(d.date()), "y": round(v, 0)} for d, v in mw.items()
         ]
+    monthly = load_series("kariba_hydrology_monthly")
+    if not monthly.empty:
+        out["monthly_official"] = [
+            {"x": str((r.date + pd.Timedelta(days=14)).date()),
+             "y": round(r.turbine_m3s, 0)}
+            for r in monthly.itertuples() if pd.notna(r.turbine_m3s)
+        ]
     return out
 
 
@@ -520,13 +527,14 @@ the October init.</p>
 
 <h2>Kariba turbine discharge</h2>
 <canvas id="turbine" class="main"></canvas>
-<p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
-snapshots (gaps where no snapshot exists). Cuts here precede load shedding
-and smelter curtailment. Implied generation (right axis) = discharge × head
-× 0.90 efficiency, head = level − 390m tailwater — constants validated
-against rated unit specs (180MW at 227.6 m³/s, 89m head); capped at the
-2,130MW nameplate. Head effect: the same discharge yields ~8% less power
-at 476m than at 484m.</p>
+<p class="hint">Daily dots from ZRA pages + Internet Archive snapshots (29%
+of days; gaps where no snapshot exists). Stepped line = official monthly
+means from ZRA annual reports (2023–2025; earlier reports print the monthly
+schematic as an image — annual totals are used as model anchors instead).
+Where both exist they agree within ~1%. Cuts here precede load shedding and
+smelter curtailment. Implied generation (right axis) = discharge × head ×
+0.90 efficiency, head = level − 390m tailwater, validated against rated
+unit specs; capped at the 2,130MW nameplate.</p>
 
 <h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
 <div id="rain"></div>
@@ -667,6 +675,12 @@ if (turbineData) {{
     x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
     y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
   }};
+  if (turbineData.monthly_official) {{
+    tSets.push({{ type: 'line', label: 'ZRA annual report (monthly official)',
+      data: turbineData.monthly_official, borderColor: '#a85',
+      borderWidth: 2, pointRadius: 2.5, pointStyle: 'rect', tension: 0,
+      stepped: 'middle', yAxisID: 'y' }});
+  }}
   if (turbineData.implied_mw) {{
     tSets.push({{ type: 'line', label: 'implied generation (30d, MW)',
       data: turbineData.implied_mw, borderColor: '#2c6b33', borderWidth: 2,
