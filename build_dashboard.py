@@ -418,6 +418,9 @@ TEMPLATE = """<!DOCTYPE html>
  table {{ border-collapse: collapse; font-size: .85rem; }}
  td, th {{ border: 1px solid #ddd; padding: .35rem .7rem; text-align: left; }}
  .meta {{ color: #888; font-size: .75rem; margin-top: 3rem; }}
+ ol.guide {{ font-size: .9rem; line-height: 1.55; padding-left: 1.3rem;
+            max-width: 850px; }}
+ ol.guide li {{ margin-bottom: .45rem; }}
  .hint {{ color: #777; font-size: .78rem; font-style: italic;
          margin: .5rem 0 0; }}
 </style>
@@ -425,6 +428,42 @@ TEMPLATE = """<!DOCTYPE html>
 <body>
 <h1>El Niño → southern Africa hydropower monitor</h1>
 <div class="cards">{cards}</div>
+
+<h2>How to read this dashboard</h2>
+<ol class="guide">
+<li><b>Niño 3.4 weekly anomaly</b> — how strong this year's El Niño is
+running versus previous incidences at the same point in the year. &gt;2°C is
+considered a super El Niño. Events peak around December; the signal leads
+southern African rainfall by 3–6 months, making this the earliest indicator
+in the chain.</li>
+<li><b>Lake Kariba water level</b> — the stock of usable water behind the
+region's biggest hydro plant, against the levels where rationing historically
+began (amber) and where generation halts (red). Three independent sources:
+ZRA gauge, NASA and DAHITI satellite altimetry.</li>
+<li><b>Kariba 2027 outlook</b> — where the lake's next peak (Apr–Sep 2027)
+lands under each El Niño strength and analogue-rainfall scenario, with the
+probability it fails to clear the stress bands. The key two-season risk:
+a weak 2027 peak means entering the 2027/28 drawdown with no buffer.</li>
+<li><b>SEAS5 ensemble</b> — what ECMWF's dynamical forecast model says about
+Nov–Mar rainfall, versus the statistical ONI relationship. When these two
+disagree, watch whether successive monthly initialisations converge.</li>
+<li><b>Kariba turbine discharge / implied generation</b> — ZRA's revealed
+allocation policy. Cuts show up here weeks before load shedding is announced
+and months before economic data. Implied MW converts water decisions into
+power terms.</li>
+<li><b>Rainy-season rainfall tracker</b> — from November, the first hard
+evidence of whether the forecast deficit is materialising, weeks ahead of
+any river or reservoir response.</li>
+<li><b>Regional water bodies</b> — the spillover map: Cahora Bassa
+(Mozambique's exports), Lake Malawi (Shire cascade), Barotse floodplain
+(Kariba inflow lead), Itezhi-Tezhi tailwater (Kafue cascade releases).
+Z-scores flag departures from seasonal normal.</li>
+<li><b>Copper output</b> — the economic endpoint: Zambian refined-copper
+exports react to smelter curtailment within weeks; DRC production shows the
+structural trend (and depends partly on power imported from Zambia).</li>
+<li><b>Data status</b> — pipeline health: every series, its span, and
+freshness.</li>
+</ol>
 
 <h2>Niño 3.4 weekly anomaly — 2026 vs El Niño analogue years</h2>
 <canvas id="enso" class="main"></canvas>
