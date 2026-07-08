@@ -313,7 +313,8 @@ TEMPLATE = """<!DOCTYPE html>
  table {{ border-collapse: collapse; font-size: .85rem; }}
  td, th {{ border: 1px solid #ddd; padding: .35rem .7rem; text-align: left; }}
  .meta {{ color: #888; font-size: .75rem; margin-top: 3rem; }}
- .hint {{ color: #666; font-size: .85rem; }}
+ .hint {{ color: #777; font-size: .78rem; font-style: italic;
+         margin: .5rem 0 0; }}
 </style>
 </head>
 <body>
@@ -321,45 +322,45 @@ TEMPLATE = """<!DOCTYPE html>
 <div class="cards">{cards}</div>
 
 <h2>Niño 3.4 weekly anomaly — 2026 vs El Niño analogue years</h2>
+<canvas id="enso" class="main"></canvas>
 <p class="hint">Weeks since 1 Jan of onset year. The southern Africa rainy
 season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
-<canvas id="enso" class="main"></canvas>
 
 <h2>Lake Kariba water level</h2>
+<canvas id="kariba" class="main"></canvas>
 <p class="hint">Operating band {kmin}–{kmax} m (usable storage 0–100%). Stress
 bands are empirical, from the 2019–2024 record: 30-day mean turbine discharge
 below 800 m³/s (heavy rationing, deep load shedding) occurred at levels
 475.7–479.5m; deep cuts &lt;500 m³/s clustered at 476–477.4m. Amber = levels
 where allocation cuts and load shedding historically began.</p>
-<canvas id="kariba" class="main"></canvas>
 
 <h2>Kariba 2027 outlook — conditional peak-level projection</h2>
+<canvas id="outlook" class="main"></canvas>
 <p class="hint">Monte Carlo through two fitted relationships:
 {fit_rain}; {fit_storage}. Reduced form — embeds ZRA's average allocation
 behaviour over 1992–2026, not reservoir physics. From current level
 {cur_level}m, projected season-start (Nov 1) ≈ {l_nov}m. Bars =
 10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
-<canvas id="outlook" class="main"></canvas>
 {outlook_table}
 
 <h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
+<canvas id="turbine" class="main"></canvas>
 <p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
 snapshots (gaps where no snapshot exists). Cuts here precede load shedding
 and smelter curtailment.</p>
-<canvas id="turbine" class="main"></canvas>
 
 <h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
+<div class="grid" id="rain"></div>
 <p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
 zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
 20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
 line appears from November — this is the first hard verification of
 whether the El Niño rainfall deficit is materialising.</p>
-<div class="grid" id="rain"></div>
 
 <h2>Regional water bodies vs seasonal normal</h2>
+<div class="grid" id="panels"></div>
 <p class="hint">Monthly mean level (solid) against that calendar month's
 full-history normal ±1σ (band). Chip = latest month's z-score.</p>
-<div class="grid" id="panels"></div>
 
 <h2>Data status</h2>
 {status_table}
