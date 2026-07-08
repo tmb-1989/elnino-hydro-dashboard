@@ -7,6 +7,7 @@ from datetime import datetime
 
 import pandas as pd
 
+import model
 from config import KARIBA_MAX_OPERATING_M, KARIBA_MIN_OPERATING_M, OUTPUT
 from storage import load_series, status
 
@@ -332,6 +333,15 @@ below 800 m³/s (heavy rationing, deep load shedding) occurred at levels
 where allocation cuts and load shedding historically began.</p>
 <canvas id="kariba" class="main"></canvas>
 
+<h2>Kariba 2027 outlook — conditional peak-level projection</h2>
+<p class="hint">Monte Carlo through two fitted relationships:
+{fit_rain}; {fit_storage}. Reduced form — embeds ZRA's average allocation
+behaviour over 1992–2026, not reservoir physics. From current level
+{cur_level}m, projected season-start (Nov 1) ≈ {l_nov}m. Bars =
+10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
+<canvas id="outlook" class="main"></canvas>
+{outlook_table}
+
 <h2>Kariba turbine discharge — ZRA's revealed allocation policy</h2>
 <p class="hint">Daily, reconstructed from ZRA pages + Internet Archive
 snapshots (gaps where no snapshot exists). Cuts here precede load shedding
@@ -412,6 +422,45 @@ if (kSets.length) {{
           label: {{ display: true, content: 'full — max operating level {kmax}m',
                    position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
                    color: '#2c6b33', font: {{ size: 11 }} }} }}
+      }} }} }}
+    }}
+  }});
+}}
+
+const outlook = {outlook_json};
+if (outlook) {{
+  const rows = [...outlook.oni_rows, ...outlook.analogue_rows];
+  new Chart(document.getElementById('outlook'), {{
+    data: {{
+      labels: rows.map(r => r.label),
+      datasets: [
+        {{ type: 'bar', label: 'p10–p90', data: rows.map(r => [r.p10, r.p90]),
+          backgroundColor: rows.map(r => r.label.includes('central') ?
+            'rgba(214,69,65,.45)' : 'rgba(120,150,190,.45)'),
+          borderWidth: 0, barPercentage: .55 }},
+        {{ type: 'scatter', label: 'median', data: rows.map(r => r.p50),
+          backgroundColor: '#1a1a1a', pointRadius: 4, pointStyle: 'rectRot' }}
+      ]
+    }},
+    options: {{
+      scales: {{
+        y: {{ min: 474, max: 489,
+          title: {{ display: true, text: 'peak Apr–Sep 2027 level (m asl)' }} }},
+        x: {{ ticks: {{ font: {{ size: 10 }} }} }}
+      }},
+      plugins: {{ annotation: {{ annotations: {{
+        severe: {{ type: 'box', yMin: 475.5, yMax: 478, borderWidth: 0,
+          backgroundColor: 'rgba(214,69,65,.10)' }},
+        amber: {{ type: 'box', yMin: 478, yMax: 481, borderWidth: 0,
+          backgroundColor: 'rgba(239,159,39,.10)' }},
+        minop: {{ type: 'line', yMin: 475.5, yMax: 475.5, borderWidth: 1.5,
+          borderColor: '#a32d2d', borderDash: [6,4] }},
+        current: {{ type: 'line', yMin: outlook.current_level,
+          yMax: outlook.current_level, borderColor: '#58a', borderWidth: 1,
+          borderDash: [2,3],
+          label: {{ display: true, content: 'current level', position: 'start',
+            backgroundColor: 'rgba(255,255,255,.85)', color: '#185FA5',
+            font: {{ size: 10 }} }} }}
       }} }} }}
     }}
   }});
@@ -516,7 +565,28 @@ panels.forEach((p, idx) => {{
 """
 
 
+def _outlook_table(payload):
+    hdr = ("<tr><th>Scenario</th><th>Season rain</th><th>Peak 2027 (p10–p90)</th>"
+           "<th>Storage at median</th><th>P(peak &lt; 481)</th>"
+           "<th>P(peak &lt; 478)</th></tr>")
+    rows = []
+    for r in payload["oni_rows"] + payload["analogue_rows"]:
+        rain = f"{r['rain_median']}mm" if "rain_median" in r else "—"
+        rows.append(
+            f"<tr><td>{r['label']}</td><td>{rain}</td>"
+            f"<td>{r['p50']}m ({r['p10']}–{r['p90']})</td>"
+            f"<td>{r['p50_storage_pct']}%</td>"
+            f"<td>{r['prob_below_481']}%</td>"
+            f"<td>{r['prob_below_478']}%</td></tr>"
+        )
+    return f"<table>{hdr}{''.join(rows)}</table>"
+
+
 def build():
+    try:
+        outlook = model.scenarios_payload()
+    except Exception:
+        outlook = None
     cards = "".join(
         f'<div class="card"><div class="l">{c["label"]}</div>'
         f'<div class="v">{c["value"]}</div><div class="s">{c["sub"]}</div></div>'
@@ -526,6 +596,12 @@ def build():
     status_table = st.to_html(index=False) if not st.empty else "<p>No data yet.</p>"
     html = TEMPLATE.format(
         cards=cards,
+        outlook_json=json.dumps(outlook),
+        outlook_table=_outlook_table(outlook) if outlook else "",
+        fit_rain=outlook["fit"]["rain"] if outlook else "",
+        fit_storage=outlook["fit"]["storage"] if outlook else "",
+        cur_level=outlook["current_level"] if outlook else "",
+        l_nov=outlook["l_nov_median"] if outlook else "",
         enso_json=json.dumps(_enso_tracker()),
         rain_json=json.dumps(_rain_tracker()),
         kariba_json=json.dumps(_kariba_series()),
