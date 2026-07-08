@@ -277,7 +277,9 @@ ANALOGUE_RAINS = {  # Kariba-catchment Nov-Mar totals from the CHIRPS record
     "median season (777mm)": 777,
 }
 
-ONI_SCENARIOS = [1.0, 1.5, 2.0, 2.5]
+# +3.0 is beyond the observed record (1997/98 and 2015/16 peaked ~+2.5) —
+# a stress case that extrapolates the linear rainfall fit out of sample.
+ONI_SCENARIOS = [1.0, 1.5, 2.0, 2.5, 3.0]
 CENTRAL_ONI = 2.0
 
 
