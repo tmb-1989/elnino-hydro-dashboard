@@ -481,7 +481,7 @@ whether the El Niño rainfall deficit is materialising.</p>
 <p class="hint">Monthly mean level (solid) against that calendar month's
 full-history normal ±1σ (band). Chip = latest month's z-score.</p>
 
-<h2>Copper output — the credit transmission endpoint</h2>
+<h2>Copper output</h2>
 <canvas id="copper" class="main"></canvas>
 <p class="hint">DRC: monthly mine production from the BCC statistics
 bulletin (Tableau I.2; ~4–6 month lag; monthly detail verified against
