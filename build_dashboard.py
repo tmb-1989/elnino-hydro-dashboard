@@ -104,12 +104,6 @@ def _turbine_series():
             {"x": str(d.date()), "y": round(v, 0)} for d, v in roll.items()
         ],
     }
-    gen = model.implied_generation()
-    if not gen.empty:
-        mw = gen.set_index("date")["implied_mw"].rolling("30D").mean()
-        out["implied_mw"] = [
-            {"x": str(d.date()), "y": round(v, 0)} for d, v in mw.items()
-        ]
     monthly = load_series("kariba_hydrology_monthly")
     if not monthly.empty:
         out["monthly_official"] = [
@@ -372,6 +366,45 @@ def _risk_history():
     }
 
 
+FLOW_STATIONS = [
+    ("river_flow_chavuma", "Chavuma", "upper Zambezi — leads Kariba inflows 2–3 months"),
+    ("river_flow_ngonye", "Ngonye", "mid upper-Zambezi, below Barotse plains"),
+    ("river_flow_victoria_falls", "Victoria Falls", "last gauge above Lake Kariba"),
+]
+
+
+def _flows_panels():
+    """Per station: flow vs day of hydrological year (Oct 1 = day 0)."""
+    panels = []
+    for name, label, note in FLOW_STATIONS:
+        df = load_series(name)
+        if df.empty:
+            continue
+        df = df.copy()
+        hy = df["date"].dt.year.where(df["date"].dt.month >= 10,
+                                      df["date"].dt.year - 1)
+        df["hy"] = hy
+        df["doy"] = (df["date"] - pd.to_datetime(hy.astype(str) + "-10-01")).dt.days
+        series = {}
+        for y, grp in df.groupby("hy"):
+            key = f"{y}/{str(y + 1)[2:]}"
+            series[key] = [
+                {"x": int(r.doy), "y": round(r.flow_m3s, 0)}
+                for r in grp.sort_values("date").itertuples()
+            ]
+        latest = df.sort_values("date").iloc[-1]
+        yoy = None
+        prior = df[(df["doy"] == latest["doy"]) & (df["hy"] == latest["hy"] - 1)]
+        if len(prior):
+            yoy = round(100 * (latest["flow_m3s"] / prior.iloc[0]["flow_m3s"] - 1))
+        panels.append({
+            "label": label, "note": note, "series": series,
+            "latest": f"{latest['flow_m3s']:.0f} m³/s",
+            "yoy": yoy,
+        })
+    return panels
+
+
 def _copper_series():
     out = {}
     drc = load_series("copper_drc_production")
@@ -474,10 +507,13 @@ a weak 2027 peak means entering the 2027/28 drawdown with no buffer.</li>
 <li><b>SEAS5 ensemble</b> — what ECMWF's dynamical forecast model says about
 Nov–Mar rainfall, versus the statistical ONI relationship. When these two
 disagree, watch whether successive monthly initialisations converge.</li>
-<li><b>Kariba turbine discharge / implied generation</b> — ZRA's revealed
-allocation policy. Cuts show up here weeks before load shedding is announced
-and months before economic data. Implied MW converts water decisions into
-power terms.</li>
+<li><b>Kariba turbine discharge</b> — ZRA's revealed allocation policy.
+Cuts show up here weeks before load shedding is announced and months before
+economic data. (A head-adjusted implied-MW version of this series feeds the
+risk heatmap's power-margin column.)</li>
+<li><b>Upper Zambezi river flows</b> — Chavuma, Ngonye and Victoria Falls
+gauges; Chavuma leads Kariba inflows by ~2–3 months, bridging the rainfall
+tracker and the lake response.</li>
 <li><b>Rainy-season rainfall tracker</b> — from November, the first hard
 evidence of whether the forecast deficit is materialising, weeks ahead of
 any river or reservoir response.</li>
@@ -532,9 +568,7 @@ of days; gaps where no snapshot exists). Stepped line = official monthly
 means from ZRA annual reports (2023–2025; earlier reports print the monthly
 schematic as an image — annual totals are used as model anchors instead).
 Where both exist they agree within ~1%. Cuts here precede load shedding and
-smelter curtailment. Implied generation (right axis) = discharge × head ×
-0.90 efficiency, head = level − 390m tailwater, validated against rated
-unit specs; capped at the 2,130MW nameplate.</p>
+smelter curtailment.</p>
 
 <h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
 <div id="rain"></div>
@@ -543,6 +577,14 @@ zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
 20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
 line appears from November — this is the first hard verification of
 whether the El Niño rainfall deficit is materialising.</p>
+
+<h2>Upper Zambezi river flows — Kariba inflow leads</h2>
+<div class="grid" id="flows"></div>
+<p class="hint">Daily gauge flows from ZRA (scraped weekly; the page shows
+two weeks plus a prior-year column, so history accrues from Jul 2026).
+Aligned by hydrological year (Oct–Sep). Chavuma leads Kariba inflows by
+~2–3 months: when the 2026/27 flood pulse arrives (normally from December),
+its strength shows here first.</p>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <div class="grid" id="panels"></div>
@@ -680,15 +722,6 @@ if (turbineData) {{
       data: turbineData.monthly_official, borderColor: '#a85',
       borderWidth: 2, pointRadius: 2.5, pointStyle: 'rect', tension: 0,
       stepped: 'middle', yAxisID: 'y' }});
-  }}
-  if (turbineData.implied_mw) {{
-    tSets.push({{ type: 'line', label: 'implied generation (30d, MW)',
-      data: turbineData.implied_mw, borderColor: '#2c6b33', borderWidth: 2,
-      borderDash: [5,3], pointRadius: 0, tension: .2,
-      spanGaps: 1000*3600*24*45, yAxisID: 'y2' }});
-    tScales.y2 = {{ position: 'right', beginAtZero: true, max: 2130,
-      title: {{ display: true, text: 'implied MW (nameplate 2,130)' }},
-      grid: {{ drawOnChartArea: false }} }};
   }}
   new Chart(document.getElementById('turbine'), {{
     data: {{ datasets: tSets }},
@@ -852,6 +885,36 @@ if (Object.keys(copperData).length) {{
   }});
 }}
 
+const flowsData = {flows_json};
+const flowsGrid = document.getElementById('flows');
+const hyTick = d => ({{0:'Oct',61:'Dec',123:'Feb',182:'Apr',243:'Jun',304:'Aug'}})[d];
+flowsData.forEach(p => {{
+  const div = document.createElement('div');
+  div.className = 'panel';
+  const yoy = p.yoy === null ? '' :
+    ` · ${{p.yoy > 0 ? '+' : ''}}${{p.yoy}}% vs year ago`;
+  div.innerHTML = `<h3>${{p.label}}</h3>` +
+    `<p class="note">${{p.note}} · latest ${{p.latest}}${{yoy}}</p><canvas></canvas>`;
+  flowsGrid.appendChild(div);
+  const keys = Object.keys(p.series).sort();
+  new Chart(div.querySelector('canvas'), {{
+    type: 'line',
+    data: {{ datasets: keys.map((k, i) => ({{
+      label: k, data: p.series[k], parsing: false,
+      borderColor: i === keys.length - 1 ? '#d33' : '#aab',
+      borderWidth: i === keys.length - 1 ? 2.2 : 1.3,
+      pointRadius: 0, tension: .2 }})) }},
+    options: {{
+      scales: {{
+        x: {{ type: 'linear', min: 0, max: 365,
+          ticks: {{ stepSize: 1, autoSkip: false, callback: hyTick }},
+          grid: {{ drawOnChartArea: false }} }},
+        y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
+      }}
+    }}
+  }});
+}});
+
 const grid = document.getElementById('panels');
 panels.forEach((p, idx) => {{
   const div = document.createElement('div');
@@ -926,6 +989,7 @@ def build():
         rain_json=json.dumps(_rain_tracker()),
         seas5_json=json.dumps(_seas5_panels()),
         copper_json=json.dumps(_copper_series()),
+        flows_json=json.dumps(_flows_panels()),
         risk_table=_risk_table(scores) if scores else "<p>Model unavailable.</p>",
         risk_hist_json=json.dumps(_risk_history()),
         kariba_json=json.dumps(_kariba_series()),
