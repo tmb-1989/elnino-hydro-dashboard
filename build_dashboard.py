@@ -421,6 +421,17 @@ TEMPLATE = """<!DOCTYPE html>
  ol.guide {{ font-size: .9rem; line-height: 1.55; padding-left: 1.3rem;
             max-width: 850px; }}
  ol.guide li {{ margin-bottom: .45rem; }}
+ details.guidebox {{ margin-top: 1.6rem; }}
+ details.guidebox summary {{ display: inline-block; cursor: pointer;
+   border: 1px solid #bbb; border-radius: 8px; padding: .45rem 1rem;
+   font-size: .9rem; font-weight: 600; color: #333; background: #fafafa;
+   user-select: none; list-style: none; }}
+ details.guidebox summary::-webkit-details-marker {{ display: none; }}
+ details.guidebox summary::after {{ content: " ▸"; color: #888; }}
+ details.guidebox[open] summary::after {{ content: " ▾"; }}
+ details.guidebox summary:hover {{ border-color: #888; }}
+ details.guidebox[open] {{ border: 1px solid #e5e5e5; border-radius: 10px;
+   padding: .6rem 1rem; background: #fcfcfc; }}
  .hint {{ color: #777; font-size: .78rem; font-style: italic;
          margin: .5rem 0 0; }}
 </style>
@@ -429,7 +440,8 @@ TEMPLATE = """<!DOCTYPE html>
 <h1>El Niño → southern Africa hydropower monitor</h1>
 <div class="cards">{cards}</div>
 
-<h2>How to read this dashboard</h2>
+<details class="guidebox">
+<summary>How to read this dashboard</summary>
 <ol class="guide">
 <li><b>Niño 3.4 weekly anomaly</b> — how strong this year's El Niño is
 running versus previous incidences at the same point in the year. &gt;2°C is
@@ -464,6 +476,7 @@ structural trend (and depends partly on power imported from Zambia).</li>
 <li><b>Data status</b> — pipeline health: every series, its span, and
 freshness.</li>
 </ol>
+</details>
 
 <h2>Niño 3.4 weekly anomaly — 2026 vs El Niño analogue years</h2>
 <canvas id="enso" class="main"></canvas>
