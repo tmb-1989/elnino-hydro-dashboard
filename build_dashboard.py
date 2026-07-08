@@ -604,7 +604,7 @@ if (kSets.length) {{
         minop: {{ type: 'line', yMin: {kmin}, yMax: {kmin},
           borderColor: '#a32d2d', borderWidth: 1.5, borderDash: [6,4],
           label: {{ display: true, content: 'min operating level {kmin}m — generation halts',
-                   position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+                   position: 'start', backgroundColor: 'rgba(255,255,255,.85)',
                    color: '#a32d2d', font: {{ size: 11 }} }} }},
         full: {{ type: 'line', yMin: {kmax}, yMax: {kmax},
           borderColor: '#2c6b33', borderWidth: 1.5, borderDash: [6,4],
