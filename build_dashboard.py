@@ -493,6 +493,8 @@ TEMPLATE = """<!DOCTYPE html>
  .panel h3 {{ font-size: .95rem; margin: 0 0 .1rem; }}
  .panel .note {{ color: #666; font-size: .78rem; margin: 0 0 .4rem; }}
  .panel canvas {{ max-height: 190px; }}
+ #rain .panel {{ margin-bottom: 1.8rem; }}
+ #rain .panel canvas {{ max-height: 330px; }}
  .z {{ font-weight: 600; padding: .05rem .45rem; border-radius: 10px;
       font-size: .78rem; }}
  .zlow {{ background: #fde8e8; color: #a32d2d; }}
@@ -622,7 +624,7 @@ against rated unit specs (180MW at 227.6 m³/s, 89m head); capped at the
 at 476m than at 484m.</p>
 
 <h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
-<div class="grid" id="rain"></div>
+<div id="rain"></div>
 <p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
 zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
 20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
