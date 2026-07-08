@@ -211,6 +211,29 @@ def _rain_tracker():
                 {"x": int(d), "y": float(c)}
                 for d, c in zip(days, cum) if d <= SEASON_DAYS
             ]
+        # prelim tail: cumulative continuation of the current-season line
+        # from CHIRPS preliminary pentads beyond the final-data cutoff
+        prelim_pts = []
+        prelim = load_series(f"rain_{basin}_prelim")
+        if not prelim.empty:
+            s_start = pd.Timestamp(current_start, 11, 1)
+            s_end = pd.Timestamp(current_start + 1, 3, 31)
+            cutoff = daily["date"].max()
+            sel = prelim[
+                (prelim["date"] > cutoff)
+                & (prelim["date"] >= s_start)
+                & (prelim["date"] <= s_end)
+            ].sort_values("date")
+            key = f"{current_start}/{str(current_start + 1)[2:]}"
+            base_pts = lines.get(key) or []
+            cum = base_pts[-1]["y"] if base_pts else 0.0
+            base_day = base_pts[-1]["x"] if base_pts else None
+            for r in sel.itertuples():
+                d = min((r.date - s_start).days + int(r.ndays) - 1, SEASON_DAYS)
+                cum += r.precip_mm
+                prelim_pts.append({"x": int(d), "y": round(cum, 1)})
+            if prelim_pts and base_day is not None:
+                prelim_pts.insert(0, {"x": base_day, "y": base_pts[-1]["y"]})
         # last completed season total vs median, for the headline
         last_r = _season_cum(daily, last_season)
         total = pct = None
@@ -220,6 +243,7 @@ def _rain_tracker():
             pct = round(100 * total / med) if med else None
         basins[basin] = {
             "label": label, "band": band, "lines": lines,
+            "prelim": prelim_pts,
             "last_season": f"{last_season}/{str(last_season + 1)[2:]}",
             "last_total_mm": total, "last_pct_normal": pct,
         }
@@ -751,6 +775,11 @@ Object.entries(rainData).forEach(([basin, cfg], bi) => {{
       borderColor: current ? '#d33' : anaPalette[i % 4],
       borderWidth: current ? 3 : 1.3, pointRadius: 0, tension: .2 }};
   }});
+  if (cfg.prelim && cfg.prelim.length) {{
+    lineSets.push({{ label: 'prelim (2-3d lag)', data: cfg.prelim,
+      parsing: false, borderColor: '#d33', borderDash: [5,4],
+      borderWidth: 3, pointRadius: 0, tension: .2 }});
+  }}
   new Chart(div.querySelector('canvas'), {{
     type: 'line',
     data: {{ datasets: [
