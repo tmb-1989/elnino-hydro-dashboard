@@ -382,94 +382,6 @@ def _copper_series():
     return out
 
 
-def _headline():
-    cards = []
-    nino = load_series("enso_nino_weekly")
-    if not nino.empty:
-        last = nino.iloc[-1]
-        cards.append(
-            {
-                "label": "Niño 3.4 anomaly",
-                "value": f"{last['nino34_anom']:+.1f}°C",
-                "sub": f"week of {last['date'].date()}",
-            }
-        )
-    oni = load_series("enso_oni")
-    if not oni.empty:
-        last = oni.iloc[-1]
-        cards.append(
-            {
-                "label": f"ONI ({last['season']})",
-                "value": f"{last['oni_anom']:+.2f}",
-                "sub": "3-month running",
-            }
-        )
-    zra = load_series("kariba_level_zra")
-    if not zra.empty:
-        cur = zra[zra["vintage"] == "current"].iloc[-1]
-        prior = zra[
-            (zra["vintage"] == "lastyear_backfill")
-            & (zra["date"].dt.dayofyear == cur["date"].dayofyear)
-        ]
-        sub = f"{cur['pct_full']:.1f}% usable storage"
-        if len(prior):
-            sub += f" (vs {prior.iloc[-1]['pct_full']:.1f}% a year ago)"
-        cards.append(
-            {
-                "label": f"Kariba level, {cur['date'].date()}",
-                "value": f"{cur['level_m']:.2f} m",
-                "sub": sub,
-            }
-        )
-    rain = _rain_tracker().get("kariba")
-    if rain and rain["last_total_mm"] is not None:
-        cards.append(
-            {
-                "label": f"Kariba basin rain, {rain['last_season']} season",
-                "value": f"{rain['last_total_mm']:.0f} mm",
-                "sub": f"{rain['last_pct_normal']}% of 1981–2020 median",
-            }
-        )
-    res = load_series("kariba_reservoir_zra")
-    if not res.empty and "turbine_discharge_m3s" in res.columns:
-        td = res.dropna(subset=["turbine_discharge_m3s"])
-        if len(td):
-            last = td.iloc[-1]
-            cards.append(
-                {
-                    "label": "Kariba turbine discharge",
-                    "value": f"{last['turbine_discharge_m3s']:.0f} m³/s",
-                    "sub": str(last["date"].date()),
-                }
-            )
-    zm = load_series("copper_zambia_exports")
-    if not zm.empty:
-        last = zm.dropna(subset=["volume_kt"]).iloc[-1]
-        sub = str(f"{last['date']:%b %Y}")
-        if pd.notna(last.get("earnings_kzmw_bn")):
-            sub += f" · K{last['earnings_kzmw_bn']:.1f}bn earnings"
-        cards.append(
-            {
-                "label": "Zambia refined Cu exports",
-                "value": f"{last['volume_kt']:.1f} kt",
-                "sub": sub,
-            }
-        )
-    gen = model.implied_generation()
-    if not gen.empty:
-        last = gen.iloc[-1]
-        annual_gwh = last["implied_mw"] * 24 * 365 / 1000
-        cards.append(
-            {
-                "label": "Implied Kariba generation",
-                "value": f"{last['implied_mw']:.0f} MW",
-                "sub": (f"{last['utilization']:.0f}% of nameplate · "
-                        f"≈{annual_gwh:,.0f} GWh/yr run-rate"),
-            }
-        )
-    return cards
-
-
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -482,12 +394,6 @@ TEMPLATE = """<!DOCTYPE html>
  body {{ font-family: -apple-system, Helvetica, sans-serif; margin: 2rem auto;
         max-width: 1100px; color: #1a1a1a; }}
  h1 {{ font-size: 1.5rem; }} h2 {{ font-size: 1.1rem; margin-top: 2.5rem; }}
- .cards {{ display: flex; gap: 1rem; flex-wrap: wrap; }}
- .card {{ border: 1px solid #ddd; border-radius: 8px; padding: .8rem 1.2rem;
-         min-width: 200px; }}
- .card .v {{ font-size: 1.6rem; font-weight: 600; }}
- .card .l {{ color: #666; font-size: .8rem; }} .card .s {{ color: #666;
-         font-size: .8rem; margin-top: .2rem; }}
  canvas.main {{ max-height: 380px; }}
  .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 2rem; }}
  .panel h3 {{ font-size: .95rem; margin: 0 0 .1rem; }}
@@ -523,7 +429,6 @@ TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <h1>El Niño → southern Africa hydropower monitor</h1>
-<div class="cards">{cards}</div>
 
 <h2>Country risk heatmap</h2>
 <div style="overflow-x:auto">{risk_table}</div>
@@ -994,15 +899,9 @@ def build():
         scores = risk.compute()
     except Exception:
         scores = None
-    cards = "".join(
-        f'<div class="card"><div class="l">{c["label"]}</div>'
-        f'<div class="v">{c["value"]}</div><div class="s">{c["sub"]}</div></div>'
-        for c in _headline()
-    )
     st = status()
     status_table = st.to_html(index=False) if not st.empty else "<p>No data yet.</p>"
     html = TEMPLATE.format(
-        cards=cards,
         outlook_json=json.dumps(outlook),
         outlook_table=_outlook_table(outlook) if outlook else "",
         fit_rain=outlook["fit"]["rain"] if outlook else "",
