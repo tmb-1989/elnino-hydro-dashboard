@@ -491,39 +491,42 @@ before the mid-2024 emergency fiscal measures.</p>
 score per country from the indicators below, colored green (low risk) to red
 (high). The history chart shows the same score computed monthly since 2019 —
 it flagged Zambia "high" six months before the 2024 crisis peaked.</li>
-<li><b>Niño 3.4 weekly anomaly</b> — how strong this year's El Niño is
-running versus previous incidences at the same point in the year. &gt;2°C is
-considered a super El Niño. Events peak around December; the signal leads
-southern African rainfall by 3–6 months, making this the earliest indicator
-in the chain.</li>
-<li><b>Lake Kariba water level</b> — the stock of usable water behind the
-region's biggest hydro plant, against the levels where rationing historically
-began (amber) and where generation halts (red). Three independent sources:
-ZRA gauge, NASA and DAHITI satellite altimetry.</li>
-<li><b>Kariba 2027 outlook</b> — where the lake's next peak (Apr–Sep 2027)
-lands under each El Niño strength and analogue-rainfall scenario, with the
-probability it fails to clear the stress bands. The key two-season risk:
-a weak 2027 peak means entering the 2027/28 drawdown with no buffer.</li>
-<li><b>SEAS5 ensemble</b> — what ECMWF's dynamical forecast model says about
-Nov–Mar rainfall, versus the statistical ONI relationship. When these two
-disagree, watch whether successive monthly initialisations converge.</li>
-<li><b>Kariba turbine discharge</b> — ZRA's revealed allocation policy.
-Cuts show up here weeks before load shedding is announced and months before
-economic data. (A head-adjusted implied-MW version of this series feeds the
-risk heatmap's power-margin column.)</li>
-<li><b>Upper Zambezi river flows</b> — Chavuma, Ngonye and Victoria Falls
-gauges; Chavuma leads Kariba inflows by ~2–3 months, bridging the rainfall
-tracker and the lake response.</li>
-<li><b>Rainy-season rainfall tracker</b> — from November, the first hard
-evidence of whether the forecast deficit is materialising, weeks ahead of
-any river or reservoir response.</li>
-<li><b>Regional water bodies</b> — the spillover map: Cahora Bassa
+<li><b>Niño 3.4 weekly anomaly</b> — the leading signal: how strong this
+year's El Niño is running versus previous incidences at the same point in
+the year. &gt;2°C is considered a super El Niño. Events peak around December;
+the signal leads southern African rainfall by 3–6 months.</li>
+<li><b>SEAS5 seasonal forecast</b> — the forecast of the rains: what ECMWF's
+dynamical model says about Nov–Mar rainfall, versus the statistical ONI
+relationship. When these two disagree, watch whether successive monthly
+initialisations converge.</li>
+<li><b>Rainy-season rainfall tracker</b> — the rains as they arrive: from
+November, the first hard evidence of whether the forecast deficit is
+materialising, weeks ahead of any river or reservoir response.</li>
+<li><b>Upper Zambezi river flows</b> — the rain-to-lake lag: Chavuma,
+Ngonye and Victoria Falls gauges. Chavuma leads Kariba inflows by ~2–3
+months, bridging the rainfall tracker and the lake response.</li>
+<li><b>Kariba Dam water level</b> — the reservoir state: the stock of
+usable water behind the region's biggest hydro plant, against the levels
+where rationing historically began (amber) and where generation halts
+(red). Three independent sources: ZRA gauge, NASA and DAHITI altimetry.</li>
+<li><b>Kariba 2027 outlook</b> — the forward reservoir: where the next peak
+(Apr–Sep 2027) lands under each El Niño strength and analogue-rainfall
+scenario, with the probability it fails to clear the stress bands. The key
+two-season risk: a weak 2027 peak means entering the 2027/28 drawdown with
+no buffer.</li>
+<li><b>Kariba turbine discharge / Zambia generation</b> — what the level
+enables: ZRA's revealed allocation policy, with cuts showing up weeks before
+load shedding is announced; plus ERB's annual national generation, the
+authoritative demand-side record. (A head-adjusted implied-MW version of
+the discharge series feeds the risk heatmap's power-margin column.)</li>
+<li><b>Regional water bodies</b> — cross-basin context: Cahora Bassa
 (Mozambique's exports), Lake Malawi (Shire cascade), Barotse floodplain
 (Kariba inflow lead), Itezhi-Tezhi tailwater (Kafue cascade releases).
 Z-scores flag departures from seasonal normal.</li>
-<li><b>Copper output</b> — the economic endpoint: Zambian refined-copper
-exports react to smelter curtailment within weeks; DRC production shows the
-structural trend (and depends partly on power imported from Zambia).</li>
+<li><b>Copper output</b> — the real-economy and credit endpoint: Zambian
+refined-copper exports react to smelter curtailment within weeks; DRC
+production shows the structural trend (and depends partly on power imported
+from Zambia).</li>
 <li><b>Data status</b> — pipeline health: every series, its span, and
 freshness.</li>
 </ol>
@@ -534,7 +537,33 @@ freshness.</li>
 <p class="hint">Weeks since 1 Jan of onset year. The southern Africa rainy
 season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
 
-<h2>Lake Kariba water level</h2>
+<h2>SEAS5 seasonal forecast — ensemble view</h2>
+<div class="grid" id="seas5"></div>
+<p class="hint">Each column: one forecast initialisation — box = 25th–75th
+percentile of the 51-member ensemble's Nov–Mar rainfall (as % of the model's
+own 1993–2016 climatology for the covered months), whiskers 10th–90th, dots =
+individual members (latest init only). Solid grey line = normal (100%);
+dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
+Early inits cover only part of the season; coverage extends monthly through
+the October init.</p>
+
+<h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
+<div id="rain"></div>
+<p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
+zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
+20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
+line appears from November — this is the first hard verification of
+whether the El Niño rainfall deficit is materialising.</p>
+
+<h2>Upper Zambezi river flows — Kariba inflow leads</h2>
+<div class="grid" id="flows"></div>
+<p class="hint">Daily gauge flows from ZRA (scraped weekly; the page shows
+two weeks plus a prior-year column, so history accrues from Jul 2026).
+Aligned by hydrological year (Oct–Sep). Chavuma leads Kariba inflows by
+~2–3 months: when the 2026/27 flood pulse arrives (normally from December),
+its strength shows here first.</p>
+
+<h2>Kariba Dam water level</h2>
 <canvas id="kariba" class="main"></canvas>
 <p class="hint">Operating band {kmin}–{kmax} m (usable storage 0–100%). Stress
 bands are empirical, from the 2019–2024 record: 30-day mean turbine discharge
@@ -551,16 +580,6 @@ behaviour over 1992–2026, not reservoir physics. From current level
 10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
 {outlook_table}
 
-<h2>SEAS5 seasonal forecast — ensemble view</h2>
-<div class="grid" id="seas5"></div>
-<p class="hint">Each column: one forecast initialisation — box = 25th–75th
-percentile of the 51-member ensemble's Nov–Mar rainfall (as % of the model's
-own 1993–2016 climatology for the covered months), whiskers 10th–90th, dots =
-individual members (latest init only). Solid grey line = normal (100%);
-dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
-Early inits cover only part of the season; coverage extends monthly through
-the October init.</p>
-
 <h2>Kariba turbine discharge</h2>
 <canvas id="turbine" class="main"></canvas>
 <p class="hint">Daily dots from ZRA pages + Internet Archive snapshots (29%
@@ -570,28 +589,12 @@ schematic as an image — annual totals are used as model anchors instead).
 Where both exist they agree within ~1%. Cuts here precede load shedding and
 smelter curtailment.</p>
 
-<h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
-<div id="rain"></div>
-<p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
-zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
-20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
-line appears from November — this is the first hard verification of
-whether the El Niño rainfall deficit is materialising.</p>
-
 <h2>Zambia national electricity generation — ERB annual</h2>
 <canvas id="zamgen" class="main"></canvas>
 <p class="hint">Electricity sent out nationally (ZESCO + IPPs), from ERB
 Energy Sector Reports — the authoritative demand-side crisis metric.
 Labels show the reported maximum load-shedding hours where the report
 states them. ~6-month publication lag.</p>
-
-<h2>Upper Zambezi river flows — Kariba inflow leads</h2>
-<div class="grid" id="flows"></div>
-<p class="hint">Daily gauge flows from ZRA (scraped weekly; the page shows
-two weeks plus a prior-year column, so history accrues from Jul 2026).
-Aligned by hydrological year (Oct–Sep). Chavuma leads Kariba inflows by
-~2–3 months: when the 2026/27 flood pulse arrives (normally from December),
-its strength shows here first.</p>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <div class="grid" id="panels"></div>
@@ -863,8 +866,19 @@ Object.entries(rainData).forEach(([basin, cfg], bi) => {{
       ...lineSets
     ] }},
     options: {{
-      plugins: {{ legend: {{ labels: {{ filter: i =>
-        !['80th pct','20th pct'].includes(i.text) }} }} }},
+      plugins: {{
+        legend: {{ labels: {{ filter: i =>
+          !['80th pct','20th pct'].includes(i.text) }} }},
+        tooltip: {{ callbacks: {{
+          title: items => {{
+            const d = new Date(2000, 10, 1);
+            d.setDate(d.getDate() + Math.round(items[0].parsed.x));
+            return d.toLocaleDateString('en-GB',
+              {{ day: 'numeric', month: 'short' }});
+          }},
+          label: ctx => `${{ctx.dataset.label}}: ${{ctx.parsed.y}}mm`
+        }} }}
+      }},
       scales: {{
         x: {{ type: 'linear', min: 0, max: 150,
           ticks: {{ stepSize: 1, autoSkip: false,

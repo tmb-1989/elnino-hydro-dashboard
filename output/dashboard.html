@@ -67,39 +67,42 @@ before the mid-2024 emergency fiscal measures.</p>
 score per country from the indicators below, colored green (low risk) to red
 (high). The history chart shows the same score computed monthly since 2019 —
 it flagged Zambia "high" six months before the 2024 crisis peaked.</li>
-<li><b>Niño 3.4 weekly anomaly</b> — how strong this year's El Niño is
-running versus previous incidences at the same point in the year. &gt;2°C is
-considered a super El Niño. Events peak around December; the signal leads
-southern African rainfall by 3–6 months, making this the earliest indicator
-in the chain.</li>
-<li><b>Lake Kariba water level</b> — the stock of usable water behind the
-region's biggest hydro plant, against the levels where rationing historically
-began (amber) and where generation halts (red). Three independent sources:
-ZRA gauge, NASA and DAHITI satellite altimetry.</li>
-<li><b>Kariba 2027 outlook</b> — where the lake's next peak (Apr–Sep 2027)
-lands under each El Niño strength and analogue-rainfall scenario, with the
-probability it fails to clear the stress bands. The key two-season risk:
-a weak 2027 peak means entering the 2027/28 drawdown with no buffer.</li>
-<li><b>SEAS5 ensemble</b> — what ECMWF's dynamical forecast model says about
-Nov–Mar rainfall, versus the statistical ONI relationship. When these two
-disagree, watch whether successive monthly initialisations converge.</li>
-<li><b>Kariba turbine discharge</b> — ZRA's revealed allocation policy.
-Cuts show up here weeks before load shedding is announced and months before
-economic data. (A head-adjusted implied-MW version of this series feeds the
-risk heatmap's power-margin column.)</li>
-<li><b>Upper Zambezi river flows</b> — Chavuma, Ngonye and Victoria Falls
-gauges; Chavuma leads Kariba inflows by ~2–3 months, bridging the rainfall
-tracker and the lake response.</li>
-<li><b>Rainy-season rainfall tracker</b> — from November, the first hard
-evidence of whether the forecast deficit is materialising, weeks ahead of
-any river or reservoir response.</li>
-<li><b>Regional water bodies</b> — the spillover map: Cahora Bassa
+<li><b>Niño 3.4 weekly anomaly</b> — the leading signal: how strong this
+year's El Niño is running versus previous incidences at the same point in
+the year. &gt;2°C is considered a super El Niño. Events peak around December;
+the signal leads southern African rainfall by 3–6 months.</li>
+<li><b>SEAS5 seasonal forecast</b> — the forecast of the rains: what ECMWF's
+dynamical model says about Nov–Mar rainfall, versus the statistical ONI
+relationship. When these two disagree, watch whether successive monthly
+initialisations converge.</li>
+<li><b>Rainy-season rainfall tracker</b> — the rains as they arrive: from
+November, the first hard evidence of whether the forecast deficit is
+materialising, weeks ahead of any river or reservoir response.</li>
+<li><b>Upper Zambezi river flows</b> — the rain-to-lake lag: Chavuma,
+Ngonye and Victoria Falls gauges. Chavuma leads Kariba inflows by ~2–3
+months, bridging the rainfall tracker and the lake response.</li>
+<li><b>Kariba Dam water level</b> — the reservoir state: the stock of
+usable water behind the region's biggest hydro plant, against the levels
+where rationing historically began (amber) and where generation halts
+(red). Three independent sources: ZRA gauge, NASA and DAHITI altimetry.</li>
+<li><b>Kariba 2027 outlook</b> — the forward reservoir: where the next peak
+(Apr–Sep 2027) lands under each El Niño strength and analogue-rainfall
+scenario, with the probability it fails to clear the stress bands. The key
+two-season risk: a weak 2027 peak means entering the 2027/28 drawdown with
+no buffer.</li>
+<li><b>Kariba turbine discharge / Zambia generation</b> — what the level
+enables: ZRA's revealed allocation policy, with cuts showing up weeks before
+load shedding is announced; plus ERB's annual national generation, the
+authoritative demand-side record. (A head-adjusted implied-MW version of
+the discharge series feeds the risk heatmap's power-margin column.)</li>
+<li><b>Regional water bodies</b> — cross-basin context: Cahora Bassa
 (Mozambique's exports), Lake Malawi (Shire cascade), Barotse floodplain
 (Kariba inflow lead), Itezhi-Tezhi tailwater (Kafue cascade releases).
 Z-scores flag departures from seasonal normal.</li>
-<li><b>Copper output</b> — the economic endpoint: Zambian refined-copper
-exports react to smelter curtailment within weeks; DRC production shows the
-structural trend (and depends partly on power imported from Zambia).</li>
+<li><b>Copper output</b> — the real-economy and credit endpoint: Zambian
+refined-copper exports react to smelter curtailment within weeks; DRC
+production shows the structural trend (and depends partly on power imported
+from Zambia).</li>
 <li><b>Data status</b> — pipeline health: every series, its span, and
 freshness.</li>
 </ol>
@@ -110,7 +113,33 @@ freshness.</li>
 <p class="hint">Weeks since 1 Jan of onset year. The southern Africa rainy
 season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
 
-<h2>Lake Kariba water level</h2>
+<h2>SEAS5 seasonal forecast — ensemble view</h2>
+<div class="grid" id="seas5"></div>
+<p class="hint">Each column: one forecast initialisation — box = 25th–75th
+percentile of the 51-member ensemble's Nov–Mar rainfall (as % of the model's
+own 1993–2016 climatology for the covered months), whiskers 10th–90th, dots =
+individual members (latest init only). Solid grey line = normal (100%);
+dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
+Early inits cover only part of the season; coverage extends monthly through
+the October init.</p>
+
+<h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
+<div id="rain"></div>
+<p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
+zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
+20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
+line appears from November — this is the first hard verification of
+whether the El Niño rainfall deficit is materialising.</p>
+
+<h2>Upper Zambezi river flows — Kariba inflow leads</h2>
+<div class="grid" id="flows"></div>
+<p class="hint">Daily gauge flows from ZRA (scraped weekly; the page shows
+two weeks plus a prior-year column, so history accrues from Jul 2026).
+Aligned by hydrological year (Oct–Sep). Chavuma leads Kariba inflows by
+~2–3 months: when the 2026/27 flood pulse arrives (normally from December),
+its strength shows here first.</p>
+
+<h2>Kariba Dam water level</h2>
 <canvas id="kariba" class="main"></canvas>
 <p class="hint">Operating band 475.5–488.5 m (usable storage 0–100%). Stress
 bands are empirical, from the 2019–2024 record: 30-day mean turbine discharge
@@ -127,16 +156,6 @@ behaviour over 1992–2026, not reservoir physics. From current level
 10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
 <table><tr><th>Scenario</th><th>Season rain</th><th>Peak 2027 (p10–p90)</th><th>Storage at median</th><th>P(peak &lt; 481)</th><th>P(peak &lt; 478)</th></tr><tr><td>ONI +1.0</td><td>716mm</td><td>481.9m (479.6–484.3)</td><td>46%</td><td>31%</td><td>2%</td></tr><tr><td>ONI +1.5</td><td>691mm</td><td>481.6m (479.2–484.0)</td><td>44%</td><td>37%</td><td>3%</td></tr><tr><td>ONI +2.0 (central)</td><td>667mm</td><td>481.2m (478.8–483.6)</td><td>41%</td><td>45%</td><td>4%</td></tr><tr><td>ONI +2.5</td><td>642mm</td><td>480.9m (478.5–483.3)</td><td>38%</td><td>53%</td><td>6%</td></tr><tr><td>ONI +3.0</td><td>617mm</td><td>480.5m (478.1–482.9)</td><td>36%</td><td>60%</td><td>9%</td></tr><tr><td>SEAS5 ens. (init Jul 2026, 3/5 mo)</td><td>753mm</td><td>482.5m (479.0–485.7)</td><td>51%</td><td>28%</td><td>5%</td></tr><tr><td>2023/24 repeat (495mm)</td><td>—</td><td>478.8m (477.2–480.3)</td><td>23%</td><td>97%</td><td>26%</td></tr><tr><td>1982/83 repeat (672mm)</td><td>—</td><td>481.3m (479.8–482.8)</td><td>42%</td><td>40%</td><td>0%</td></tr><tr><td>2015/16 repeat (760mm)</td><td>—</td><td>482.6m (481.0–484.1)</td><td>51%</td><td>10%</td><td>0%</td></tr><tr><td>median season (777mm)</td><td>—</td><td>482.8m (481.3–484.3)</td><td>53%</td><td>7%</td><td>0%</td></tr></table>
 
-<h2>SEAS5 seasonal forecast — ensemble view</h2>
-<div class="grid" id="seas5"></div>
-<p class="hint">Each column: one forecast initialisation — box = 25th–75th
-percentile of the 51-member ensemble's Nov–Mar rainfall (as % of the model's
-own 1993–2016 climatology for the covered months), whiskers 10th–90th, dots =
-individual members (latest init only). Solid grey line = normal (100%);
-dashed red = the observed 2023/24 drought outcome vs CHIRPS climatology.
-Early inits cover only part of the season; coverage extends monthly through
-the October init.</p>
-
 <h2>Kariba turbine discharge</h2>
 <canvas id="turbine" class="main"></canvas>
 <p class="hint">Daily dots from ZRA pages + Internet Archive snapshots (29%
@@ -146,28 +165,12 @@ schematic as an image — annual totals are used as model anchors instead).
 Where both exist they agree within ~1%. Cuts here precede load shedding and
 smelter curtailment.</p>
 
-<h2>Rainy-season rainfall tracker — CHIRPS basin averages</h2>
-<div id="rain"></div>
-<p class="hint">Cumulative Nov–Mar rainfall over each catchment (ClimateSERV
-zonal mean of CHIRPS daily; HydroBASINS-derived polygons). Band =
-20th–80th percentile of 1981–2020 seasons, dashed = median. The 2026/27
-line appears from November — this is the first hard verification of
-whether the El Niño rainfall deficit is materialising.</p>
-
 <h2>Zambia national electricity generation — ERB annual</h2>
 <canvas id="zamgen" class="main"></canvas>
 <p class="hint">Electricity sent out nationally (ZESCO + IPPs), from ERB
 Energy Sector Reports — the authoritative demand-side crisis metric.
 Labels show the reported maximum load-shedding hours where the report
 states them. ~6-month publication lag.</p>
-
-<h2>Upper Zambezi river flows — Kariba inflow leads</h2>
-<div class="grid" id="flows"></div>
-<p class="hint">Daily gauge flows from ZRA (scraped weekly; the page shows
-two weeks plus a prior-year column, so history accrues from Jul 2026).
-Aligned by hydrological year (Oct–Sep). Chavuma leads Kariba inflows by
-~2–3 months: when the 2026/27 flood pulse arrives (normally from December),
-its strength shows here first.</p>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <div class="grid" id="panels"></div>
@@ -382,7 +385,7 @@ implied-generation series above during power stress.</p>
     </tr>
   </tbody>
 </table>
-<p class="meta">Generated 2026-07-08 20:02 · sources: NOAA CPC, Zambezi River Authority
+<p class="meta">Generated 2026-07-08 20:12 · sources: NOAA CPC, Zambezi River Authority
 (live + Internet Archive), NASA GSFC Global Water Monitor, DAHITI (DGFI-TUM)</p>
 <script>
 const ensoData = {"1982": [{"x": 0.7, "y": 0.1}, {"x": 1.7, "y": -0.1}, {"x": 2.7, "y": 0.1}, {"x": 3.7, "y": 0.3}, {"x": 4.7, "y": 0.0}, {"x": 5.7, "y": -0.3}, {"x": 6.7, "y": -0.3}, {"x": 7.7, "y": -0.3}, {"x": 8.7, "y": -0.2}, {"x": 9.7, "y": -0.4}, {"x": 10.7, "y": -0.2}, {"x": 11.7, "y": 0.1}, {"x": 12.7, "y": -0.3}, {"x": 13.7, "y": 0.1}, {"x": 14.7, "y": -0.1}, {"x": 15.7, "y": 0.1}, {"x": 16.7, "y": 0.1}, {"x": 17.7, "y": 0.2}, {"x": 18.7, "y": 0.1}, {"x": 19.7, "y": 0.8}, {"x": 20.7, "y": 0.8}, {"x": 21.7, "y": 0.8}, {"x": 22.7, "y": 0.6}, {"x": 23.7, "y": 0.4}, {"x": 24.7, "y": 0.7}, {"x": 25.7, "y": 0.7}, {"x": 26.7, "y": -0.1}, {"x": 27.7, "y": 0.1}, {"x": 28.7, "y": 0.6}, {"x": 29.7, "y": 0.4}, {"x": 30.7, "y": 0.6}, {"x": 31.7, "y": 1.0}, {"x": 32.7, "y": 1.2}, {"x": 33.7, "y": 0.8}, {"x": 34.7, "y": 0.6}, {"x": 35.7, "y": 1.0}, {"x": 36.7, "y": 1.3}, {"x": 37.7, "y": 1.7}, {"x": 38.7, "y": 1.9}, {"x": 39.7, "y": 2.0}, {"x": 40.7, "y": 1.8}, {"x": 41.7, "y": 1.8}, {"x": 42.7, "y": 1.6}, {"x": 43.7, "y": 1.5}, {"x": 44.7, "y": 1.8}, {"x": 45.7, "y": 1.6}, {"x": 46.7, "y": 2.1}, {"x": 47.7, "y": 1.8}, {"x": 48.7, "y": 2.0}, {"x": 49.7, "y": 2.2}, {"x": 50.7, "y": 2.5}, {"x": 51.7, "y": 2.6}, {"x": 52.7, "y": 2.3}, {"x": 53.7, "y": 2.3}, {"x": 54.7, "y": 2.1}, {"x": 55.7, "y": 2.3}, {"x": 56.7, "y": 2.1}, {"x": 57.7, "y": 2.1}, {"x": 58.7, "y": 1.7}, {"x": 59.7, "y": 1.6}, {"x": 60.7, "y": 1.8}, {"x": 61.7, "y": 1.5}, {"x": 62.7, "y": 1.3}, {"x": 63.7, "y": 1.0}, {"x": 64.7, "y": 0.7}, {"x": 65.7, "y": 0.7}, {"x": 66.7, "y": 0.8}, {"x": 67.7, "y": 0.8}, {"x": 68.7, "y": 0.7}, {"x": 69.7, "y": 0.7}, {"x": 70.7, "y": 0.8}, {"x": 71.7, "y": 0.7}, {"x": 72.7, "y": 0.5}, {"x": 73.7, "y": 0.9}, {"x": 74.7, "y": 0.7}, {"x": 75.7, "y": 0.6}, {"x": 76.7, "y": 0.1}, {"x": 77.7, "y": 0.1}], "1997": [{"x": 0.0, "y": -0.8}, {"x": 1.0, "y": -0.6}, {"x": 2.0, "y": -0.8}, {"x": 3.0, "y": -0.6}, {"x": 4.0, "y": -0.3}, {"x": 5.0, "y": -0.4}, {"x": 6.0, "y": -0.4}, {"x": 7.0, "y": -0.3}, {"x": 8.0, "y": -0.4}, {"x": 9.0, "y": -0.7}, {"x": 10.0, "y": -0.7}, {"x": 11.0, "y": -0.1}, {"x": 12.0, "y": -0.1}, {"x": 13.0, "y": -0.3}, {"x": 14.0, "y": -0.2}, {"x": 15.0, "y": -0.1}, {"x": 16.0, "y": 0.1}, {"x": 17.0, "y": 0.3}, {"x": 18.0, "y": 0.3}, {"x": 19.0, "y": 0.3}, {"x": 20.0, "y": 0.3}, {"x": 21.0, "y": 0.7}, {"x": 22.0, "y": 0.9}, {"x": 23.0, "y": 0.7}, {"x": 24.0, "y": 0.9}, {"x": 25.0, "y": 1.0}, {"x": 26.0, "y": 1.0}, {"x": 27.0, "y": 1.3}, {"x": 28.0, "y": 1.4}, {"x": 29.0, "y": 1.5}, {"x": 30.0, "y": 1.4}, {"x": 31.0, "y": 1.6}, {"x": 32.0, "y": 1.7}, {"x": 33.0, "y": 1.8}, {"x": 34.0, "y": 1.9}, {"x": 35.0, "y": 2.1}, {"x": 36.0, "y": 1.8}, {"x": 37.0, "y": 1.9}, {"x": 38.0, "y": 1.8}, {"x": 39.0, "y": 2.0}, {"x": 40.0, "y": 2.0}, {"x": 41.0, "y": 2.1}, {"x": 42.0, "y": 2.0}, {"x": 43.0, "y": 1.9}, {"x": 44.0, "y": 2.2}, {"x": 45.0, "y": 2.2}, {"x": 46.0, "y": 2.2}, {"x": 47.0, "y": 2.2}, {"x": 48.0, "y": 2.1}, {"x": 49.0, "y": 2.1}, {"x": 50.0, "y": 2.3}, {"x": 51.0, "y": 2.2}, {"x": 52.0, "y": 2.1}, {"x": 53.0, "y": 2.0}, {"x": 54.0, "y": 2.1}, {"x": 55.0, "y": 2.2}, {"x": 56.0, "y": 2.2}, {"x": 57.0, "y": 2.3}, {"x": 58.0, "y": 2.0}, {"x": 59.0, "y": 1.5}, {"x": 60.0, "y": 1.4}, {"x": 61.0, "y": 1.4}, {"x": 62.0, "y": 1.2}, {"x": 63.0, "y": 1.0}, {"x": 64.0, "y": 1.2}, {"x": 65.0, "y": 1.0}, {"x": 66.0, "y": 0.6}, {"x": 67.0, "y": 0.3}, {"x": 68.0, "y": 0.4}, {"x": 69.0, "y": 0.6}, {"x": 70.0, "y": 0.8}, {"x": 71.0, "y": 0.6}, {"x": 72.0, "y": 0.4}, {"x": 73.0, "y": 0.0}, {"x": 74.0, "y": -0.6}, {"x": 75.0, "y": -1.0}, {"x": 76.0, "y": -0.6}, {"x": 77.0, "y": -1.0}], "2015": [{"x": 0.9, "y": 0.2}, {"x": 1.9, "y": 0.4}, {"x": 2.9, "y": 0.8}, {"x": 3.9, "y": 0.8}, {"x": 4.9, "y": 0.9}, {"x": 5.9, "y": 0.7}, {"x": 6.9, "y": 0.6}, {"x": 7.9, "y": 0.8}, {"x": 8.9, "y": 0.5}, {"x": 9.9, "y": 0.2}, {"x": 10.9, "y": 0.4}, {"x": 11.9, "y": 0.5}, {"x": 12.9, "y": 0.6}, {"x": 13.9, "y": 0.7}, {"x": 14.9, "y": 1.0}, {"x": 15.9, "y": 1.0}, {"x": 16.9, "y": 1.0}, {"x": 17.9, "y": 0.8}, {"x": 18.9, "y": 0.8}, {"x": 19.9, "y": 0.7}, {"x": 20.9, "y": 1.0}, {"x": 21.9, "y": 1.0}, {"x": 22.9, "y": 0.9}, {"x": 23.9, "y": 1.1}, {"x": 24.9, "y": 1.3}, {"x": 25.9, "y": 1.2}, {"x": 26.9, "y": 1.3}, {"x": 27.9, "y": 1.4}, {"x": 28.9, "y": 1.2}, {"x": 29.9, "y": 1.3}, {"x": 30.9, "y": 1.5}, {"x": 31.9, "y": 1.7}, {"x": 32.9, "y": 1.8}, {"x": 33.9, "y": 1.9}, {"x": 34.9, "y": 1.7}, {"x": 35.9, "y": 1.7}, {"x": 36.9, "y": 2.0}, {"x": 37.9, "y": 2.0}, {"x": 38.9, "y": 2.0}, {"x": 39.9, "y": 2.1}, {"x": 40.9, "y": 2.2}, {"x": 41.9, "y": 2.3}, {"x": 42.9, "y": 2.5}, {"x": 43.9, "y": 2.6}, {"x": 44.9, "y": 2.8}, {"x": 45.9, "y": 3.0}, {"x": 46.9, "y": 2.9}, {"x": 47.9, "y": 2.6}, {"x": 48.9, "y": 2.4}, {"x": 49.9, "y": 2.5}, {"x": 50.9, "y": 2.5}, {"x": 51.9, "y": 2.3}, {"x": 52.9, "y": 2.3}, {"x": 53.9, "y": 2.7}, {"x": 54.9, "y": 2.7}, {"x": 55.9, "y": 2.7}, {"x": 56.9, "y": 2.6}, {"x": 57.9, "y": 2.5}, {"x": 58.9, "y": 2.2}, {"x": 59.9, "y": 2.0}, {"x": 60.9, "y": 2.0}, {"x": 61.9, "y": 1.8}, {"x": 62.9, "y": 1.6}, {"x": 63.9, "y": 1.4}, {"x": 64.9, "y": 1.3}, {"x": 65.9, "y": 1.1}, {"x": 66.9, "y": 1.1}, {"x": 67.9, "y": 1.0}, {"x": 68.9, "y": 0.7}, {"x": 69.9, "y": 0.6}, {"x": 70.9, "y": 0.4}, {"x": 71.9, "y": 0.0}, {"x": 72.9, "y": -0.2}, {"x": 73.9, "y": -0.2}, {"x": 74.9, "y": 0.1}, {"x": 75.9, "y": 0.4}, {"x": 76.9, "y": -0.3}, {"x": 77.9, "y": -0.2}], "2023": [{"x": 0.4, "y": -0.8}, {"x": 1.4, "y": -0.7}, {"x": 2.4, "y": -0.6}, {"x": 3.4, "y": -0.6}, {"x": 4.4, "y": -0.5}, {"x": 5.4, "y": -0.5}, {"x": 6.4, "y": -0.5}, {"x": 7.4, "y": -0.3}, {"x": 8.4, "y": -0.2}, {"x": 9.4, "y": -0.1}, {"x": 10.4, "y": 0.1}, {"x": 11.4, "y": -0.0}, {"x": 12.4, "y": -0.0}, {"x": 13.4, "y": 0.0}, {"x": 14.4, "y": 0.1}, {"x": 15.4, "y": 0.3}, {"x": 16.4, "y": 0.4}, {"x": 17.4, "y": 0.4}, {"x": 18.4, "y": 0.5}, {"x": 19.4, "y": 0.5}, {"x": 20.4, "y": 0.4}, {"x": 21.4, "y": 0.8}, {"x": 22.4, "y": 0.9}, {"x": 23.4, "y": 0.9}, {"x": 24.4, "y": 1.0}, {"x": 25.4, "y": 0.9}, {"x": 26.4, "y": 1.0}, {"x": 27.4, "y": 1.1}, {"x": 28.4, "y": 1.1}, {"x": 29.4, "y": 1.2}, {"x": 30.4, "y": 1.1}, {"x": 31.4, "y": 1.2}, {"x": 32.4, "y": 1.3}, {"x": 33.4, "y": 1.5}, {"x": 34.4, "y": 1.6}, {"x": 35.4, "y": 1.6}, {"x": 36.4, "y": 1.6}, {"x": 37.4, "y": 1.7}, {"x": 38.4, "y": 1.5}, {"x": 39.4, "y": 1.5}, {"x": 40.4, "y": 1.5}, {"x": 41.4, "y": 1.6}, {"x": 42.4, "y": 1.6}, {"x": 43.4, "y": 1.8}, {"x": 44.4, "y": 1.8}, {"x": 45.4, "y": 1.9}, {"x": 46.4, "y": 2.1}, {"x": 47.4, "y": 2.0}, {"x": 48.4, "y": 1.9}, {"x": 49.4, "y": 2.0}, {"x": 50.4, "y": 2.0}, {"x": 51.4, "y": 2.0}, {"x": 52.4, "y": 1.9}, {"x": 53.4, "y": 1.9}, {"x": 54.4, "y": 1.7}, {"x": 55.4, "y": 1.7}, {"x": 56.4, "y": 1.8}, {"x": 57.4, "y": 1.7}, {"x": 58.4, "y": 1.5}, {"x": 59.4, "y": 1.5}, {"x": 60.4, "y": 1.3}, {"x": 61.4, "y": 1.4}, {"x": 62.4, "y": 1.1}, {"x": 63.4, "y": 1.3}, {"x": 64.4, "y": 1.0}, {"x": 65.4, "y": 1.2}, {"x": 66.4, "y": 0.9}, {"x": 67.4, "y": 0.7}, {"x": 68.4, "y": 0.8}, {"x": 69.4, "y": 0.5}, {"x": 70.4, "y": 0.3}, {"x": 71.4, "y": 0.2}, {"x": 72.4, "y": 0.2}, {"x": 73.4, "y": 0.1}, {"x": 74.4, "y": 0.1}, {"x": 75.4, "y": 0.0}, {"x": 76.4, "y": 0.3}, {"x": 77.4, "y": 0.4}], "2026": [{"x": 0.9, "y": -0.7}, {"x": 1.9, "y": -0.6}, {"x": 2.9, "y": -0.4}, {"x": 3.9, "y": -0.5}, {"x": 4.9, "y": -0.4}, {"x": 5.9, "y": -0.2}, {"x": 6.9, "y": -0.1}, {"x": 7.9, "y": -0.1}, {"x": 8.9, "y": -0.1}, {"x": 9.9, "y": -0.1}, {"x": 10.9, "y": 0.0}, {"x": 11.9, "y": 0.1}, {"x": 12.9, "y": 0.1}, {"x": 13.9, "y": 0.2}, {"x": 14.9, "y": 0.5}, {"x": 15.9, "y": 0.8}, {"x": 16.9, "y": 0.9}, {"x": 17.9, "y": 0.8}, {"x": 18.9, "y": 0.9}, {"x": 19.9, "y": 0.9}, {"x": 20.9, "y": 1.0}, {"x": 21.9, "y": 1.3}, {"x": 22.9, "y": 1.5}, {"x": 23.9, "y": 1.7}, {"x": 24.9, "y": 1.8}, {"x": 25.9, "y": 1.8}]};
@@ -636,8 +639,19 @@ Object.entries(rainData).forEach(([basin, cfg], bi) => {
       ...lineSets
     ] },
     options: {
-      plugins: { legend: { labels: { filter: i =>
-        !['80th pct','20th pct'].includes(i.text) } } },
+      plugins: {
+        legend: { labels: { filter: i =>
+          !['80th pct','20th pct'].includes(i.text) } },
+        tooltip: { callbacks: {
+          title: items => {
+            const d = new Date(2000, 10, 1);
+            d.setDate(d.getDate() + Math.round(items[0].parsed.x));
+            return d.toLocaleDateString('en-GB',
+              { day: 'numeric', month: 'short' });
+          },
+          label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}mm`
+        } }
+      },
       scales: {
         x: { type: 'linear', min: 0, max: 150,
           ticks: { stepSize: 1, autoSkip: false,
