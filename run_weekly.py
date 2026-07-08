@@ -30,6 +30,15 @@ def main():
             print(f"[FAIL] {name}:")
             traceback.print_exc()
 
+    try:
+        import risk
+        scores = risk.snapshot()
+        print("[ok]   risk:", {c: f"{s['composite']} ({s['band']})"
+                               for c, s in scores.items()})
+    except Exception:
+        print("[FAIL] risk:")
+        traceback.print_exc()
+
     path = build_dashboard.build()
     print(f"[ok]   dashboard -> {path}")
     print(status().to_string(index=False))
