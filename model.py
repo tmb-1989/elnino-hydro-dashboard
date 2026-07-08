@@ -219,6 +219,57 @@ def project_fixed_rain(rain_mm: float, n_draws=20000, current_level=None):
     }
 
 
+def project_seas5(n_draws=20000, current_level=None):
+    """Peak-2027 distribution conditioned on the SEAS5 member ensemble.
+
+    Each draw: a member's precip ratio (vs model hindcast climo) applied to
+    the CHIRPS median season total, plus noise for the season months not yet
+    inside SEAS5's 6-month lead window (scaled share of the rainfall-model
+    residual). Assumes the forecast anomaly persists into uncovered months.
+    """
+    s5 = load_series("seas5_kariba")
+    if s5.empty:
+        return None
+    init = s5["date"].max()
+    members = s5[s5["date"] == init]
+    ratios = members["ratio"].to_numpy()
+    covered = str(members["months_covered"].iloc[0]).split(",")
+    n_covered = len([m for m in covered if m])
+
+    rng = np.random.default_rng(SEED + 2)
+    rm = fit_rain_model()
+    sm = fit_storage_model()
+    dd = jul_to_nov_drawdown()
+    levels = merged_level_daily()
+    if current_level is None:
+        current_level = levels.iloc[-1]
+
+    climo = float(season_rainfall().median())
+    uncovered_frac = max(0.0, (5 - n_covered) / 5)
+    rain = climo * rng.choice(ratios, n_draws, replace=True) + rng.normal(
+        0, rm["resid_sd"] * np.sqrt(uncovered_frac), n_draws
+    )
+    rain = np.clip(rain, 150, None)
+    l_nov = current_level + rng.normal(dd["mean"], dd["sd"], n_draws)
+    dl = (
+        sm["a"] + sm["b_rain"] * rain + sm["c_lnov"] * l_nov
+        + rng.normal(0, sm["resid_sd"], n_draws)
+    )
+    peak = np.clip(l_nov + dl, None, 488.5)
+    return {
+        "init": init,
+        "n_members": len(ratios),
+        "ratio_median": float(np.median(ratios)),
+        "months_covered": n_covered,
+        "rain_median": float(np.median(rain)),
+        "peak_median": float(np.median(peak)),
+        "peak_p10": float(np.percentile(peak, 10)),
+        "peak_p90": float(np.percentile(peak, 90)),
+        "prob_peak_below_481": float((peak < 481).mean()),
+        "prob_peak_below_478": float((peak < 478).mean()),
+    }
+
+
 ANALOGUE_RAINS = {  # Kariba-catchment Nov-Mar totals from the CHIRPS record
     "2023/24 repeat (495mm)": 495,
     "1982/83 repeat (672mm)": 672,
@@ -247,6 +298,20 @@ def scenarios_payload():
             "p50_storage_pct": round(p["peak_pct_storage"][50]),
             "prob_below_481": round(100 * p["prob_peak_below_481"]),
             "prob_below_478": round(100 * p["prob_peak_below_478"]),
+        })
+    s5 = project_seas5()
+    if s5 is not None:
+        to_pct_fn = to_pct
+        oni_rows.append({
+            "label": (f"SEAS5 ens. (init {s5['init']:%b %Y}, "
+                      f"{s5['months_covered']}/5 mo)"),
+            "rain_median": round(s5["rain_median"]),
+            "p10": round(s5["peak_p10"], 1),
+            "p50": round(s5["peak_median"], 1),
+            "p90": round(s5["peak_p90"], 1),
+            "p50_storage_pct": round(float(to_pct_fn(s5["peak_median"]))),
+            "prob_below_481": round(100 * s5["prob_peak_below_481"]),
+            "prob_below_478": round(100 * s5["prob_peak_below_478"]),
         })
     ana_rows = []
     for label, rain in ANALOGUE_RAINS.items():
