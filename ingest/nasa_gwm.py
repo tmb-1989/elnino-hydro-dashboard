@@ -10,6 +10,7 @@ col 3 = YYYYMMDD, col 15 = height in EGM2008 datum (m above MSL,
 The archive is cached under data/cache/ and only re-downloaded when older
 than MAX_AGE_DAYS; target-lake files are kept extracted in data/cache/gwm/.
 """
+import gzip
 import tarfile
 import time
 from datetime import datetime
@@ -41,6 +42,19 @@ def _fresh(path, max_age_days=MAX_AGE_DAYS):
     return path.exists() and (time.time() - path.stat().st_mtime) < max_age_days * 86400
 
 
+def _valid_gzip(path):
+    """True if `path` is a complete, readable gzip archive (not a truncated download)."""
+    if not path.exists():
+        return False
+    try:
+        with gzip.open(path, "rb") as fh:
+            while fh.read(1 << 20):
+                pass
+        return True
+    except (OSError, EOFError):
+        return False
+
+
 def refresh_cache(force=False):
     """Ensure fresh per-lake files in data/cache/gwm/ (downloads archive if stale)."""
     GWM_DIR.mkdir(parents=True, exist_ok=True)
@@ -49,14 +63,22 @@ def refresh_cache(force=False):
         return wanted
 
     archive = CACHE / "lake.10.tar.gz"
-    if force or not _fresh(archive):
+    # A prior download that timed out mid-stream leaves a truncated archive whose
+    # mtime is recent, so _fresh() alone would trust it for MAX_AGE_DAYS. Download
+    # to a temp path, verify it is a complete gzip, and only then swap it in.
+    if force or not _fresh(archive) or not _valid_gzip(archive):
+        tmp = archive.with_suffix(archive.suffix + ".tmp")
         with requests.get(
             ARCHIVE_URL, headers={"User-Agent": USER_AGENT}, stream=True, timeout=1800
         ) as resp:
             resp.raise_for_status()
-            with open(archive, "wb") as fh:
+            with open(tmp, "wb") as fh:
                 for chunk in resp.iter_content(chunk_size=1 << 20):
                     fh.write(chunk)
+        if not _valid_gzip(tmp):
+            tmp.unlink(missing_ok=True)
+            raise IOError("GWM archive failed gzip integrity check after download")
+        tmp.replace(archive)
 
     with tarfile.open(archive, "r:gz") as tar:
         names = set(tar.getnames())
