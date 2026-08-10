@@ -5,8 +5,9 @@ Each ingestor fails independently — a broken scraper must not block the rest.
 import traceback
 
 import build_dashboard
-from ingest import (bcc, chirps, chirps_prelim, dahiti, enso, erb, iod,
-                    iod_oisst, nasa_gwm, zamstats, zra, zra_annual, zra_flows)
+from ingest import (bcc, chirps, chirps_prelim, chirps_zones,
+                    chirps_zones_prelim, dahiti, enso, erb, iod, iod_oisst,
+                    nasa_gwm, zamstats, zra, zra_annual, zra_flows)
 from storage import status
 
 
@@ -24,6 +25,8 @@ def main():
         ("dahiti", dahiti),
         ("chirps", chirps),
         ("chirps_prelim", chirps_prelim),
+        ("chirps_zones", chirps_zones),              # East Africa crop zones
+        ("chirps_zones_prelim", chirps_zones_prelim),
         ("zamstats", zamstats),
         ("bcc", bcc),
     ]:

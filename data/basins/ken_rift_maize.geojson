@@ -1,0 +1,1 @@
+{"type": "Feature", "properties": {"name": "ken_rift_maize", "kind": "crop_zone_box", "bbox": [34.2, -0.5, 36.2, 1.6]}, "geometry": {"type": "Polygon", "coordinates": [[[34.2, -0.5], [36.2, -0.5], [36.2, 1.6], [34.2, 1.6], [34.2, -0.5]]]}}

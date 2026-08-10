@@ -1,0 +1,1 @@
+{"type": "Feature", "properties": {"name": "ken_central_tea", "kind": "crop_zone_box", "bbox": [36.6, -1.2, 37.8, 0.5]}, "geometry": {"type": "Polygon", "coordinates": [[[36.6, -1.2], [37.8, -1.2], [37.8, 0.5], [36.6, 0.5], [36.6, -1.2]]]}}
