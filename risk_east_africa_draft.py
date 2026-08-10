@@ -19,9 +19,13 @@ Three things the southern Africa version does not need:
 
 3. ENSO IS NOT THE DOMINANT OND DRIVER — the IOD is. Each season carries a
    list of (index, weight, shape) rather than a single hardcoded Nino 3.4
-   term. The DMI ingestor does not exist yet, so those terms return None and
-   the existing weight-renormalisation in risk.py absorbs it. That is the
-   intended degradation path, not a bug.
+   term. The OND seasons weight the DMI at 0.6 against ENSO at 0.4.
+   The DMI comes from `ingest/iod_oisst.py`, which computes it from OISST at
+   a ~40 day lag. Do NOT point these at `iod_dmi`: that series is the PSL
+   HadISST version, it runs ~100 days late, and risk.py STALE_DAYS = 75
+   would drop it during Jul-Sep. If any driver series is missing or stale
+   the term returns None and the weight-renormalisation in risk.py absorbs
+   it. That is the intended degradation path, not a bug.
 
 Signs and weights below are physical/analyst judgment, hardcoded and visible,
 matching the convention in risk.py. They are NOT fitted.
@@ -123,7 +127,7 @@ ZONE_SEASONS = {
             # OPPOSITE SIGN to kiremt above, same sovereign.
             "drivers": [
                 ("enso_nino_weekly", "nino34_anom", 0.4, "wet_relief_flood_tail"),
-                ("iod_dmi", "dmi", 0.6, "wet_relief_flood_tail"),
+                ("iod_dmi_oisst", "dmi", 0.6, "wet_relief_flood_tail"),
             ],
         },
     ],
@@ -149,7 +153,7 @@ ZONE_SEASONS = {
             "weight": 1.00,
             "drivers": [
                 ("enso_nino_weekly", "nino34_anom", 0.4, "wet_relief_flood_tail"),
-                ("iod_dmi", "dmi", 0.6, "wet_relief_flood_tail"),
+                ("iod_dmi_oisst", "dmi", 0.6, "wet_relief_flood_tail"),
             ],
         },
         {
