@@ -1,4 +1,4 @@
-"""CHIRPS daily rainfall for the East African crop zones.
+"""CHIRPS daily rainfall for the crop zones (East and southern Africa).
 
 Same ClimateSERV path as ingest/chirps.py, different polygons. The southern
 Africa series use HydroBASINS catchments, because there the question is how
@@ -50,7 +50,37 @@ ZONES = {
     "tza_south_highlands": (31.4, -11.0, 36.5, -6.5),
     # Nyeri, Murang'a, Kirinyaga, Embu, Meru, Kiambu.
     "ken_central_tea": (36.6, -1.2, 37.8, 0.5),
+
+    # --- Southern Africa maize belts (added 2026-08-11) ---
+    # These sit deliberately OUTSIDE the Zambezi headwaters. The Kariba
+    # catchment is ENSO-insensitive in the record (three strongest El Ninos
+    # delivered 87/97/98% of median) because it lies northwest, in Angola and
+    # NW Zambia. The maize belts lie south and east, where the teleconnection
+    # is expected to be stronger. 2015/16 is the case in point: Kariba
+    # catchment took 98% of normal while the South African crop failed.
+    # UNVALIDATED until the ONI test below is run — see ZONES_SOUTHERN_AFRICA.md.
+
+    # Free State, North West, Mpumalanga highveld, Gauteng. Bothaville,
+    # Lichtenburg, Delareyville, Kroonstad, Klerksdorp, Bethal, Standerton.
+    # Contaminants: Gauteng urban sprawl, and the southern edge clips drier
+    # sheep country around Bloemfontein.
+    "zaf_maize_triangle": (25.0, -29.0, 30.0, -25.5),
+    # Southern, Lusaka and Central provinces. Choma, Monze, Mazabuka, Kabwe,
+    # Mumbwa. NOTE: overlaps the Kafue catchment by design — this is the
+    # crop-relevant subset of it, so the two series are NOT independent.
+    # Zambia's other big maize area, Eastern Province (Chipata, Katete), is a
+    # separate belt and is not covered here.
+    "zmb_south_maize": (25.5, -18.0, 30.0, -14.0),
+    # Mashonaland West, Central and East plus Harare. Chinhoyi, Bindura,
+    # Karoi, Banket, Marondera. Excludes Matabeleland, which is drier and
+    # more livestock, and the Midlands.
+    "zwe_mashonaland": (29.0, -18.5, 32.5, -16.0),
 }
+
+# Season definition per zone: (start_month, start_day, n_days). East African
+# zones are bimodal or Jun-Sep; the southern belts are unimodal Nov-Apr with
+# the yield-critical flowering window in Jan-Feb.
+SOUTHERN_ZONES = ("zaf_maize_triangle", "zmb_south_maize", "zwe_mashonaland")
 
 REVISION_WINDOW_DAYS = 60   # re-fetch this much so prelim values become final
 MIN_PLAUSIBLE_MM = 0.0
