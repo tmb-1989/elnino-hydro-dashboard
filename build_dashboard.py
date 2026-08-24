@@ -223,6 +223,21 @@ def _drawdown_monitor(window_days=120):
         for d, v in roll[roll.index >= cutoff].items()
     ]
 
+    zpc = load_series("zpc_generation_zw")
+    if not zpc.empty and "kariba_south_implied_m3s" in zpc.columns:
+        z = zpc.dropna(subset=["kariba_south_implied_m3s"]).iloc[-1]
+        out["zpc"] = {
+            "date": str(z["date"].date()),
+            "mw": round(float(z["kariba_south_mw"])),
+            "m3s": round(float(z["kariba_south_implied_m3s"])),
+            # residual vs the 30-day mean, not the last daily obs — the
+            # widget snapshot and the ZRA dailies differ in vintage by up
+            # to a week, so single-day residuals whipsaw
+            "zesco_m3s": (round(float(roll.iloc[-1]
+                                      - z["kariba_south_implied_m3s"]))
+                          if not roll.empty else None),
+        }
+
     lvl = idx["level_m"].resample("D").mean().interpolate(limit=10)
     rate = (lvl.shift(28) - lvl) / 4.0
     rate = rate[rate.index >= cutoff].dropna()
@@ -691,10 +706,15 @@ behaviour over 1992–2026, not reservoir physics. From current level
 <div class="grid">
 <div>
 <canvas id="turbine"></canvas>
-<p class="hint">Daily turbine discharge (ZRA, scraped weekly — near-complete
+<p class="hint" id="qHint">Daily turbine discharge (ZRA, scraped weekly — near-complete
 coverage in this window) and its 30-day mean. Dashed red line = 800 m³/s:
 below that 30-day mean, 2019–2024 episodes all involved heavy rationing and
-deep load shedding.</p>
+deep load shedding. Dashed amber line = the average discharge implied by
+ZRA's 2026 water allocation (30 BCM, split 15/15 ZESCO/ZPC, set Oct 2025 on
+a pre-El Niño normal-rainfall forecast) — a sustained 30-day mean above it
+means the utilities are outrunning the allocation, as ZESCO did in 2025
+(~4.7 BCM over, ~US$5m penalty). Both banks combined; ZRA publishes no
+daily split.</p>
 </div>
 <div>
 <canvas id="drawdown"></canvas>
@@ -925,6 +945,14 @@ if (outlook) {{
 }}
 
 if (turbineData) {{
+  if (turbineData.zpc) {{
+    const z = turbineData.zpc;
+    document.getElementById('qHint').insertAdjacentHTML('afterbegin',
+      '<b>Bank split (ZPC widget, ' + z.date + '): Kariba South ' + z.mw +
+      'MW \u2248 ' + z.m3s + ' m\u00b3/s' +
+      (z.zesco_m3s !== null ? '; ZESCO residual vs 30d-mean combined \u2248 ' +
+        z.zesco_m3s + ' m\u00b3/s' : '') + '.</b> ');
+  }}
   if (turbineData.rate_latest !== undefined) {{
     document.getElementById('ddHint').insertAdjacentHTML('afterbegin',
       '<b>Latest 4-week rate (' + turbineData.asof + '): ' +
@@ -948,7 +976,12 @@ if (turbineData) {{
           borderColor: '#a32d2d', borderWidth: 1.5, borderDash: [6,4],
           label: {{ display: true, content: 'heavy rationing (30d mean < 800)',
                    position: 'start', backgroundColor: 'rgba(255,255,255,.85)',
-                   color: '#a32d2d', font: {{ size: 10 }} }} }}
+                   color: '#a32d2d', font: {{ size: 10 }} }} }},
+        alloc: {{ type: 'line', yMin: 951, yMax: 951,
+          borderColor: '#854f0b', borderWidth: 1.5, borderDash: [3,3],
+          label: {{ display: true, content: '2026 allocation run-rate (30 BCM/yr)',
+                   position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+                   color: '#854f0b', font: {{ size: 10 }} }} }}
       }} }} }}
     }}
   }});

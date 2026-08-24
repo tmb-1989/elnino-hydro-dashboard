@@ -7,7 +7,7 @@ import traceback
 import build_dashboard
 from ingest import (bcc, chirps, chirps_prelim, chirps_zones,
                     chirps_zones_prelim, dahiti, enso, erb, iod, iod_oisst,
-                    nasa_gwm, zamstats, zra, zra_annual, zra_flows)
+                    nasa_gwm, zamstats, zpc, zra, zra_annual, zra_flows)
 from storage import status
 
 
@@ -20,6 +20,7 @@ def main():
         ("zra", zra),
         ("zra_flows", zra_flows),
         ("zra_annual", zra_annual),  # idempotent; picks up new reports
+        ("zpc", zpc),                # ZW-side Kariba MW; snapshot, no history
         ("erb", erb),                # idempotent; annual sector reports
         ("nasa_gwm", nasa_gwm),
         ("dahiti", dahiti),
