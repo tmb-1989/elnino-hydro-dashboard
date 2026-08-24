@@ -601,11 +601,10 @@ where rationing historically began (amber) and where generation halts
 scenario, with the probability it fails to clear the stress bands. The key
 two-season risk: a weak 2027 peak means entering the 2027/28 drawdown with
 no buffer.</li>
-<li><b>Kariba drawdown monitor / Zambia generation</b> — what the level
+<li><b>Kariba drawdown monitor</b> — what the level
 enables: recent daily discharge (ZRA's revealed allocation policy, with cuts
 showing up weeks before load shedding is announced) and the 4-week drawdown
-rate against its red-flag bands; plus ERB's annual national generation, the
-authoritative demand-side record. (A head-adjusted implied-MW version of
+rate against its red-flag bands. (A head-adjusted implied-MW version of
 the discharge series feeds the risk composite's power-margin input.)</li>
 <li><b>Regional water bodies</b> — cross-basin context: Cahora Bassa
 (Mozambique's exports), Lake Malawi (Shire cascade), Barotse floodplain
@@ -702,13 +701,6 @@ troughs in the amber allocation-cuts band. Sustained &gt;0.15 m/wk puts the
 &gt;0.20 m/wk reaches it by mid-January regardless of the rains. Read jointly
 with the panel above: a rate spike at rising discharge is ZRA spending the
 buffer; a rate spike at flat discharge means inflows are failing.</p>
-
-<h2>Zambia national electricity generation — ERB annual</h2>
-<canvas id="zamgen" class="main"></canvas>
-<p class="hint">Electricity sent out nationally (ZESCO + IPPs), from ERB
-Energy Sector Reports — the authoritative demand-side crisis metric.
-Labels show the reported maximum load-shedding hours where the report
-states them. ~6-month publication lag.</p>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <div class="grid" id="panels"></div>
@@ -1163,25 +1155,6 @@ if (Object.keys(copperData).length) {{
   }});
 }}
 
-const zamGen = {zamgen_json};
-if (zamGen.length) {{
-  new Chart(document.getElementById('zamgen'), {{
-    type: 'bar',
-    data: {{
-      labels: zamGen.map(r => r.year),
-      datasets: [{{ label: 'generation (GWh)', data: zamGen.map(r => r.gwh),
-        backgroundColor: zamGen.map(r => r.shed ? 'rgba(214,69,65,.55)'
-                                              : 'rgba(120,150,190,.55)') }}]
-    }},
-    options: {{
-      plugins: {{ legend: {{ display: false }}, tooltip: {{ callbacks: {{
-        afterLabel: ctx => zamGen[ctx.dataIndex].shed ?
-          `load shedding up to ${{zamGen[ctx.dataIndex].shed}}h/day` : '' }} }} }},
-      scales: {{ y: {{ title: {{ display: true, text: 'GWh / year' }} }} }}
-    }}
-  }});
-}}
-
 const flowsData = {flows_json};
 const flowsGrid = document.getElementById('flows');
 const hyTick = d => ({{0:'Oct',61:'Dec',123:'Feb',182:'Apr',243:'Jun',304:'Aug'}})[d];
@@ -1288,12 +1261,6 @@ def build():
         seas5_json=json.dumps(_seas5_panels()),
         copper_json=json.dumps(_copper_series()),
         flows_json=json.dumps(_flows_panels()),
-        zamgen_json=json.dumps([
-            {"year": int(r.date.year), "gwh": round(r.generation_gwh),
-             "shed": None if pd.isna(r.loadshed_max_hours)
-             else int(r.loadshed_max_hours)}
-            for r in load_series("zambia_generation_annual").itertuples()
-        ] if not load_series("zambia_generation_annual").empty else []),
         risk_hist_json=json.dumps(_risk_history()),
         kariba_json=json.dumps(_kariba_series()),
         kariba_seasonal_json=json.dumps(_kariba_seasonal()),
