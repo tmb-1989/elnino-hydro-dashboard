@@ -189,31 +189,48 @@ def _kariba_seasonal():
     }
 
 
-def _turbine_series():
-    """Daily turbine discharge + 30-day rolling mean (gappy history)."""
+def _drawdown_monitor(window_days=120):
+    """Recent-window drawdown monitor: discharge vs level-fall rate.
+
+    Restricted to the live-scraper era (near-complete daily coverage) so no
+    archive gaps show. Panel data: daily turbine discharge + 30-day mean,
+    and the rolling 4-week drawdown rate in m/week (positive = falling),
+    which is the red-flag variable: sustained >0.15 m/wk puts the 478 m
+    severe-rationing boundary in play before a mid-Feb refill; >0.20 m/wk
+    reaches it by mid-January regardless of the rains.
+    """
     df = load_series("kariba_reservoir_zra")
-    if df.empty or "turbine_discharge_m3s" not in df.columns:
+    if df.empty:
         return None
-    td = df.dropna(subset=["turbine_discharge_m3s"]).sort_values("date")
-    if td.empty:
-        return None
-    daily = td.set_index("date")["turbine_discharge_m3s"]
-    roll = daily.rolling("30D").mean()
-    out = {
-        "daily": [
-            {"x": str(d.date()), "y": round(v, 0)} for d, v in daily.items()
-        ],
-        "rolling": [
-            {"x": str(d.date()), "y": round(v, 0)} for d, v in roll.items()
-        ],
-    }
-    monthly = load_series("kariba_hydrology_monthly")
-    if not monthly.empty:
-        out["monthly_official"] = [
-            {"x": str((r.date + pd.Timedelta(days=14)).date()),
-             "y": round(r.turbine_m3s, 0)}
-            for r in monthly.itertuples() if pd.notna(r.turbine_m3s)
-        ]
+    idx = df.set_index("date").sort_index()
+    # trailing gap-free run only (gap = >7 missing days), capped at window_days
+    # — the archive era before the live scraper is sparse and would reintroduce
+    # the holes this panel exists to avoid
+    dates = idx.index.to_series()
+    gaps = dates.diff() > pd.Timedelta(days=7)
+    run_start = dates[gaps].iloc[-1] if gaps.any() else dates.iloc[0]
+    cutoff = max(run_start, idx.index.max() - pd.Timedelta(days=window_days))
+
+    out = {"asof": str(idx.index.max().date())}
+    td = idx["turbine_discharge_m3s"]
+    roll = td.dropna().rolling("30D").mean()
+    out["discharge"] = [
+        {"x": str(d.date()), "y": round(v, 0)}
+        for d, v in td[td.index >= cutoff].dropna().items()
+    ]
+    out["discharge_30d"] = [
+        {"x": str(d.date()), "y": round(v, 0)}
+        for d, v in roll[roll.index >= cutoff].items()
+    ]
+
+    lvl = idx["level_m"].resample("D").mean().interpolate(limit=10)
+    rate = (lvl.shift(28) - lvl) / 4.0
+    rate = rate[rate.index >= cutoff].dropna()
+    out["rate"] = [
+        {"x": str(d.date()), "y": round(v, 3)} for d, v in rate.items()
+    ]
+    if not rate.empty:
+        out["rate_latest"] = round(float(rate.iloc[-1]), 3)
     return out
 
 
@@ -584,9 +601,10 @@ where rationing historically began (amber) and where generation halts
 scenario, with the probability it fails to clear the stress bands. The key
 two-season risk: a weak 2027 peak means entering the 2027/28 drawdown with
 no buffer.</li>
-<li><b>Kariba turbine discharge / Zambia generation</b> — what the level
-enables: ZRA's revealed allocation policy, with cuts showing up weeks before
-load shedding is announced; plus ERB's annual national generation, the
+<li><b>Kariba drawdown monitor / Zambia generation</b> — what the level
+enables: recent daily discharge (ZRA's revealed allocation policy, with cuts
+showing up weeks before load shedding is announced) and the 4-week drawdown
+rate against its red-flag bands; plus ERB's annual national generation, the
 authoritative demand-side record. (A head-adjusted implied-MW version of
 the discharge series feeds the risk composite's power-margin input.)</li>
 <li><b>Regional water bodies</b> — cross-basin context: Cahora Bassa
@@ -669,14 +687,21 @@ behaviour over 1992–2026, not reservoir physics. From current level
 10th–90th percentile of the Apr–Sep 2027 peak; dot = median.</p>
 {outlook_table}
 
-<h2>Kariba turbine discharge</h2>
+<h2>Kariba drawdown monitor — recent weeks</h2>
 <canvas id="turbine" class="main"></canvas>
-<p class="hint">Daily dots from ZRA pages + Internet Archive snapshots (29%
-of days; gaps where no snapshot exists). Stepped line = official monthly
-means from ZRA annual reports (2023–2025; earlier reports print the monthly
-schematic as an image — annual totals are used as model anchors instead).
-Where both exist they agree within ~1%. Cuts here precede load shedding and
-smelter curtailment.</p>
+<p class="hint">Daily turbine discharge (ZRA, scraped weekly — near-complete
+coverage in this window) and its 30-day mean. Dashed red line = 800 m³/s:
+below that 30-day mean, 2019–2024 episodes all involved heavy rationing and
+deep load shedding.</p>
+<canvas id="drawdown" class="main"></canvas>
+<p class="hint" id="ddHint">Rolling 4-week drawdown rate (level fall,
+m/week; positive = falling; negative = filling season). Bands from the
+1992–2025 record: the 11-year mean pre-refill rate is 0.13 m/wk, which
+troughs in the amber allocation-cuts band. Sustained &gt;0.15 m/wk puts the
+478 m severe-rationing boundary in play before a mid-February refill;
+&gt;0.20 m/wk reaches it by mid-January regardless of the rains. Read jointly
+with the panel above: a rate spike at rising discharge is ZRA spending the
+buffer; a rate spike at flat discharge means inflows are failing.</p>
 
 <h2>Zambia national electricity generation — ERB annual</h2>
 <canvas id="zamgen" class="main"></canvas>
@@ -901,26 +926,73 @@ if (outlook) {{
 }}
 
 if (turbineData) {{
-  const tSets = [
-    {{ type: 'scatter', label: 'daily discharge', data: turbineData.daily,
-      backgroundColor: '#58a', pointRadius: 1.6, yAxisID: 'y' }},
-    {{ type: 'line', label: '30-day mean discharge', data: turbineData.rolling,
-      borderColor: '#d33', borderWidth: 2, pointRadius: 0, tension: .2,
-      spanGaps: 1000*3600*24*45, yAxisID: 'y' }}
-  ];
-  const tScales = {{
-    x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
-    y: {{ title: {{ display: true, text: 'm³/s' }}, beginAtZero: true }}
-  }};
-  if (turbineData.monthly_official) {{
-    tSets.push({{ type: 'line', label: 'ZRA annual report (monthly official)',
-      data: turbineData.monthly_official, borderColor: '#a85',
-      borderWidth: 2, pointRadius: 2.5, pointStyle: 'rect', tension: 0,
-      stepped: 'middle', yAxisID: 'y' }});
+  if (turbineData.rate_latest !== undefined) {{
+    document.getElementById('ddHint').insertAdjacentHTML('afterbegin',
+      '<b>Latest 4-week rate (' + turbineData.asof + '): ' +
+      turbineData.rate_latest.toFixed(2) + ' m/wk.</b> ');
   }}
   new Chart(document.getElementById('turbine'), {{
-    data: {{ datasets: tSets }},
-    options: {{ scales: tScales }}
+    data: {{ datasets: [
+      {{ type: 'scatter', label: 'daily discharge', data: turbineData.discharge,
+        backgroundColor: '#58a', pointRadius: 2 }},
+      {{ type: 'line', label: '30-day mean', data: turbineData.discharge_30d,
+        borderColor: '#d33', borderWidth: 2, pointRadius: 0, tension: .2,
+        spanGaps: 1000*3600*24*10 }}
+    ] }},
+    options: {{
+      scales: {{
+        x: {{ type: 'time', ticks: {{ maxTicksLimit: 10 }} }},
+        y: {{ title: {{ display: true, text: 'm\u00b3/s' }}, beginAtZero: true }}
+      }},
+      plugins: {{ annotation: {{ annotations: {{
+        ration: {{ type: 'line', yMin: 800, yMax: 800,
+          borderColor: '#a32d2d', borderWidth: 1.5, borderDash: [6,4],
+          label: {{ display: true, content: 'heavy rationing (30d mean < 800)',
+                   position: 'start', backgroundColor: 'rgba(255,255,255,.85)',
+                   color: '#a32d2d', font: {{ size: 10 }} }} }}
+      }} }} }}
+    }}
+  }});
+  new Chart(document.getElementById('drawdown'), {{
+    type: 'line',
+    data: {{ datasets: [
+      {{ label: '4-week drawdown rate', data: turbineData.rate,
+        borderColor: '#333', borderWidth: 2, pointRadius: 0, tension: .25 }}
+    ] }},
+    options: {{
+      plugins: {{
+        legend: {{ display: false }},
+        annotation: {{ annotations: {{
+          alarm: {{ type: 'box', yMin: 0.20, yMax: 0.30, adjustScaleRange: false,
+            backgroundColor: 'rgba(214,69,65,.18)', borderWidth: 0,
+            label: {{ display: true, content: 'alarm: 478m by mid-Jan',
+                     position: {{ x: 'start', y: 'center' }},
+                     color: '#a32d2d', font: {{ size: 10 }} }} }},
+          red: {{ type: 'box', yMin: 0.15, yMax: 0.20, adjustScaleRange: false,
+            backgroundColor: 'rgba(214,69,65,.09)', borderWidth: 0,
+            label: {{ display: true, content: 'red flag: 478m in play if refill late',
+                     position: {{ x: 'start', y: 'center' }},
+                     color: '#a32d2d', font: {{ size: 10 }} }} }},
+          watch: {{ type: 'box', yMin: 0.10, yMax: 0.15, adjustScaleRange: false,
+            backgroundColor: 'rgba(239,159,39,.10)', borderWidth: 0,
+            label: {{ display: true, content: 'watch',
+                     position: {{ x: 'start', y: 'center' }},
+                     color: '#854f0b', font: {{ size: 10 }} }} }},
+          histmean: {{ type: 'line', yMin: 0.131, yMax: 0.131,
+            borderColor: '#888', borderWidth: 1, borderDash: [4,3],
+            label: {{ display: true, content: 'historical pre-refill mean',
+                     position: 'end', backgroundColor: 'rgba(255,255,255,.85)',
+                     color: '#666', font: {{ size: 9 }} }} }},
+          zero: {{ type: 'line', yMin: 0, yMax: 0,
+            borderColor: '#bbb', borderWidth: 1 }}
+        }} }}
+      }},
+      scales: {{
+        x: {{ type: 'time', ticks: {{ maxTicksLimit: 10 }} }},
+        y: {{ title: {{ display: true, text: 'm/week (positive = falling)' }},
+             suggestedMin: -0.1, suggestedMax: 0.25 }}
+      }}
+    }}
   }});
 }}
 
@@ -1225,7 +1297,7 @@ def build():
         risk_hist_json=json.dumps(_risk_history()),
         kariba_json=json.dumps(_kariba_series()),
         kariba_seasonal_json=json.dumps(_kariba_seasonal()),
-        turbine_json=json.dumps(_turbine_series()),
+        turbine_json=json.dumps(_drawdown_monitor()),
         panels_json=json.dumps(_regional_panels()),
         status_table=status_table,
         stamp=datetime.now().strftime("%Y-%m-%d %H:%M"),
