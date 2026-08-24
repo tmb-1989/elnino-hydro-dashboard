@@ -125,6 +125,70 @@ def _kariba_series():
     return series
 
 
+def _kariba_seasonal():
+    """Hydrological-year slice chart: level vs day-of-season (Oct-Sep).
+
+    One combined daily series — ZRA gauge from 2017, altimetry (GWM+DAHITI
+    averaged per date) before that, interpolated across satellite-pass gaps
+    (limit 45d). Band = 20th-80th percentile and mean across all complete
+    seasons since 1992/93; lines = selected drought/El Nino seasons plus the
+    season in progress.
+    """
+    alt = pd.concat([
+        load_series("altimetry_gwm_kariba")[["date", "level_m"]],
+        load_series("altimetry_dahiti_kariba_31")[["date", "level_m"]],
+    ]).dropna().groupby("date", as_index=False)["level_m"].mean()
+    zra = pd.concat([
+        load_series("kariba_reservoir_zra")[["date", "level_m"]],
+        load_series("kariba_level_zra")[["date", "level_m"]],
+    ]).dropna().groupby("date", as_index=False)["level_m"].mean()
+    if zra.empty and alt.empty:
+        return None
+    combined = pd.concat(
+        [alt[alt["date"] < zra["date"].min()], zra] if not zra.empty else [alt]
+    ).sort_values("date")
+    daily = (combined.set_index("date")["level_m"]
+             .resample("D").mean().interpolate(limit=45))
+
+    today = pd.Timestamp.today().normalize()
+    current_onset = today.year if today.month >= 10 else today.year - 1
+    slices = {}
+    for onset in range(1992, current_onset + 1):
+        win = daily[f"{onset}-10-01":f"{onset + 1}-09-30"]
+        if win.notna().sum() < 200:
+            continue
+        doy = (win.index - pd.Timestamp(f"{onset}-10-01")).days
+        slices[onset] = pd.Series(win.values, index=doy).reindex(range(365))
+
+    complete = [y for y in slices if y < current_onset]
+    if not complete:
+        return None
+    hist = pd.DataFrame({y: slices[y] for y in complete})
+    step = 3
+    days = list(range(0, 365, step))
+    band = {
+        "lo": [round(v, 2) for v in hist.quantile(0.2, axis=1).reindex(days)],
+        "hi": [round(v, 2) for v in hist.quantile(0.8, axis=1).reindex(days)],
+        "mean": [round(v, 2) for v in hist.mean(axis=1).reindex(days)],
+    }
+
+    line_years = [y for y in (2015, 2019, 2023, 2024, current_onset)
+                  if y in slices]
+    lines = {}
+    for y in line_years:
+        pts = slices[y].reindex(days).dropna()
+        lines[f"{y}/{str(y + 1)[2:]}"] = [
+            {"x": int(d), "y": round(v, 2)} for d, v in pts.items()
+        ]
+    return {
+        "band": band, "days": days, "lines": lines,
+        "n_years": len(complete),
+        "span": f"{min(complete)}/{str(min(complete) + 1)[2:]}"
+                f"\u2013{max(complete)}/{str(max(complete) + 1)[2:]}",
+        "current": f"{current_onset}/{str(current_onset + 1)[2:]}",
+    }
+
+
 def _turbine_series():
     """Daily turbine discharge + 30-day rolling mean (gappy history)."""
     df = load_series("kariba_reservoir_zra")
@@ -621,6 +685,14 @@ below 800 m³/s (heavy rationing, deep load shedding) occurred at levels
 475.7–479.5m; deep cuts &lt;500 m³/s clustered at 476–477.4m. Amber = levels
 where allocation cuts and load shedding historically began.</p>
 
+<h2>Kariba seasonal slice — hydrological years compared</h2>
+<canvas id="kariba_seasonal" class="main"></canvas>
+<p class="hint" id="ksliceHint">Each line is one hydrological year (Oct–Sep),
+so filling seasons overlay directly. Band = 20th–80th percentile, dashed =
+mean, across all complete seasons (ZRA gauge from 2017/18, interpolated
+GWM/DAHITI altimetry before). 2015/16 and 2023/24 are the strong-El Niño
+analogue seasons; 2019/20 the last severe drawdown before them.</p>
+
 <h2>Kariba 2027 outlook — conditional peak-level projection</h2>
 <canvas id="outlook" class="main"></canvas>
 <p class="hint">Monte Carlo through two fitted relationships:
@@ -668,6 +740,7 @@ implied-generation series above during power stress.</p>
 const ensoData = {enso_json};
 const iodData = {iod_json};
 const karibaData = {kariba_json};
+const ksliceData = {kariba_seasonal_json};
 const turbineData = {turbine_json};
 const panels = {panels_json};
 const palette = ['#999','#c58','#58a','#a85','#d33'];
@@ -722,6 +795,61 @@ if (iodData) {{
         zero: {{ type: 'line', yMin: 0, yMax: 0,
           borderColor: '#bbb', borderWidth: 1 }}
       }} }} }}
+    }}
+  }});
+}}
+
+if (ksliceData) {{
+  document.getElementById('ksliceHint').insertAdjacentHTML('afterbegin',
+    '<b>Band: ' + ksliceData.n_years + ' seasons, ' + ksliceData.span +
+    '.</b> ');
+  const kdays = ksliceData.days;
+  const kmarks = {{0:'Oct', 31:'Nov', 61:'Dec', 92:'Jan', 123:'Feb', 151:'Mar',
+                 182:'Apr', 212:'May', 243:'Jun', 273:'Jul', 304:'Aug', 334:'Sep'}};
+  const kslicePalette = ['#a85', '#999', '#c58', '#58a'];
+  let ki = 0;
+  const ksliceLines = Object.entries(ksliceData.lines).map(([label, pts]) => {{
+    const current = label === ksliceData.current;
+    return {{ label, data: pts, parsing: false,
+      borderColor: current ? '#d33' : kslicePalette[ki++ % 4],
+      borderWidth: current ? 3 : 1.4, pointRadius: 0, tension: .2 }};
+  }});
+  new Chart(document.getElementById('kariba_seasonal'), {{
+    type: 'line',
+    data: {{ datasets: [
+      {{ label: '80th pct', data: kdays.map((d, i) => ({{x: d, y: ksliceData.band.hi[i]}})),
+        parsing: false, borderWidth: 0, pointRadius: 0, fill: '+1',
+        backgroundColor: 'rgba(120,150,190,.16)' }},
+      {{ label: '20th pct', data: kdays.map((d, i) => ({{x: d, y: ksliceData.band.lo[i]}})),
+        parsing: false, borderWidth: 0, pointRadius: 0 }},
+      {{ label: 'mean', data: kdays.map((d, i) => ({{x: d, y: ksliceData.band.mean[i]}})),
+        parsing: false, borderColor: '#aaa', borderDash: [4,3],
+        borderWidth: 1.2, pointRadius: 0 }},
+      ...ksliceLines
+    ] }},
+    options: {{
+      plugins: {{
+        legend: {{ labels: {{ filter: i =>
+          !['80th pct','20th pct'].includes(i.text) }} }},
+        tooltip: {{ callbacks: {{
+          title: items => {{
+            const d = new Date(2000, 9, 1);
+            d.setDate(d.getDate() + Math.round(items[0].parsed.x));
+            return d.toLocaleDateString('en-GB',
+              {{ day: 'numeric', month: 'short' }});
+          }},
+          label: ctx => `${{ctx.dataset.label}}: ${{ctx.parsed.y}}m`
+        }} }}
+      }},
+      scales: {{
+        x: {{ type: 'linear', min: 0, max: 364,
+          ticks: {{ stepSize: 1, autoSkip: false,
+            callback: v => kmarks[v] }},
+          grid: {{ drawOnChartArea: false }} }},
+        y: {{ title: {{ display: true, text: 'level (m asl)' }},
+             suggestedMin: 475, suggestedMax: 487,
+             ticks: {{ stepSize: 2 }} }}
+      }}
     }}
   }});
 }}
@@ -1130,6 +1258,7 @@ def build():
         risk_table=_risk_table(scores) if scores else "<p>Model unavailable.</p>",
         risk_hist_json=json.dumps(_risk_history()),
         kariba_json=json.dumps(_kariba_series()),
+        kariba_seasonal_json=json.dumps(_kariba_seasonal()),
         turbine_json=json.dumps(_turbine_series()),
         panels_json=json.dumps(_regional_panels()),
         status_table=status_table,
