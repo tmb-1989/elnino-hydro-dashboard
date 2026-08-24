@@ -63,6 +63,18 @@ def _implied_discharge(mw):
     return round(mw * 1000.0 / (9.81 * head * KARIBA_EFF), 0)
 
 
+def _combined_30d_mean():
+    """30-day mean of ZRA combined turbine discharge as of scrape time."""
+    df = load_series("kariba_reservoir_zra")
+    if df.empty or "turbine_discharge_m3s" not in df.columns:
+        return None
+    td = (df.dropna(subset=["turbine_discharge_m3s"])
+            .set_index("date")["turbine_discharge_m3s"].sort_index())
+    if td.empty:
+        return None
+    return float(td.rolling("30D").mean().iloc[-1])
+
+
 def run():
     resp = requests.get(URL, headers={"User-Agent": USER_AGENT}, timeout=60)
     resp.raise_for_status()
@@ -72,13 +84,22 @@ def run():
         raise ValueError("ZPC: Kariba figure not found — widget layout changed?")
     row = {"date": pd.Timestamp(datetime.now(timezone.utc).date()), **vals}
     q = _implied_discharge(vals["kariba_south_mw"])
+    zesco = None
     if q is not None:
         row["kariba_south_implied_m3s"] = q
+        comb = _combined_30d_mean()
+        if comb is not None:
+            # stamped at scrape time so the vintage is consistent; the
+            # combined series lags the widget snapshot by up to a week
+            row["combined_30d_m3s"] = round(comb, 0)
+            zesco = round(comb - q, 0)
+            row["zesco_implied_m3s"] = zesco
     saved = save_series(pd.DataFrame([row]), "zpc_generation_zw")
     return {
         "obs": len(saved),
         "kariba_south_mw": vals["kariba_south_mw"],
-        "implied_m3s": q,
+        "zpc_implied_m3s": q,
+        "zesco_implied_m3s": zesco,
         "hwange_total_mw": (vals.get("hwange_mw", 0)
                             + vals.get("hwange_expansion_mw", 0)) or None,
     }

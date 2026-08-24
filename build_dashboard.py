@@ -230,12 +230,11 @@ def _drawdown_monitor(window_days=120):
             "date": str(z["date"].date()),
             "mw": round(float(z["kariba_south_mw"])),
             "m3s": round(float(z["kariba_south_implied_m3s"])),
-            # residual vs the 30-day mean, not the last daily obs — the
-            # widget snapshot and the ZRA dailies differ in vintage by up
-            # to a week, so single-day residuals whipsaw
-            "zesco_m3s": (round(float(roll.iloc[-1]
-                                      - z["kariba_south_implied_m3s"]))
-                          if not roll.empty else None),
+            # read the stored value, not a recompute — the ingestor stamps
+            # it against the combined 30d mean as of scrape time
+            "zesco_m3s": (round(float(z["zesco_implied_m3s"]))
+                          if "zesco_implied_m3s" in z.index
+                          and pd.notna(z["zesco_implied_m3s"]) else None),
         }
 
     lvl = idx["level_m"].resample("D").mean().interpolate(limit=10)
