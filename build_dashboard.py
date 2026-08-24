@@ -529,6 +529,7 @@ TEMPLATE = """<!DOCTYPE html>
  .panel h3 {{ font-size: .95rem; margin: 0 0 .1rem; }}
  .panel .note {{ color: #666; font-size: .78rem; margin: 0 0 .4rem; }}
  .panel canvas {{ max-height: 190px; }}
+ .grid > div > canvas {{ max-height: 300px; }}
  #rain .panel {{ margin-bottom: 1.8rem; }}
  #rain .panel canvas {{ max-height: 330px; }}
  .z {{ font-weight: 600; padding: .05rem .45rem; border-radius: 10px;
@@ -687,12 +688,16 @@ behaviour over 1992–2026, not reservoir physics. From current level
 {outlook_table}
 
 <h2>Kariba drawdown monitor — recent weeks</h2>
-<canvas id="turbine" class="main"></canvas>
+<div class="grid">
+<div>
+<canvas id="turbine"></canvas>
 <p class="hint">Daily turbine discharge (ZRA, scraped weekly — near-complete
 coverage in this window) and its 30-day mean. Dashed red line = 800 m³/s:
 below that 30-day mean, 2019–2024 episodes all involved heavy rationing and
 deep load shedding.</p>
-<canvas id="drawdown" class="main"></canvas>
+</div>
+<div>
+<canvas id="drawdown"></canvas>
 <p class="hint" id="ddHint">Rolling 4-week drawdown rate (level fall,
 m/week; positive = falling; negative = filling season). Bands from the
 1992–2025 record: the 11-year mean pre-refill rate is 0.13 m/wk, which
@@ -701,6 +706,8 @@ troughs in the amber allocation-cuts band. Sustained &gt;0.15 m/wk puts the
 &gt;0.20 m/wk reaches it by mid-January regardless of the rains. Read jointly
 with the panel above: a rate spike at rising discharge is ZRA spending the
 buffer; a rate spike at flat discharge means inflows are failing.</p>
+</div>
+</div>
 
 <h2>Regional water bodies vs seasonal normal</h2>
 <div class="grid" id="panels"></div>
