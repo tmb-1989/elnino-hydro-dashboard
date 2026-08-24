@@ -19,10 +19,17 @@ st.set_page_config(
 
 
 def _data_fingerprint() -> str:
-    """Hash of series file names+mtimes+sizes — cache key for the build."""
-    root = Path(__file__).parent / "data" / "series"
+    """Hash of data files AND build code — cache key for the build.
+
+    Code must be part of the key: st.cache_data only hashes _build's own
+    body, so a change to build_dashboard.py would otherwise keep serving
+    the stale cached HTML on any container that survives the redeploy.
+    """
+    root = Path(__file__).parent
     h = hashlib.md5()
-    for f in sorted(root.glob("*.parquet")):
+    files = sorted((root / "data" / "series").glob("*.parquet"))
+    files += sorted(root.glob("*.py"))
+    for f in files:
         stat = f.stat()
         h.update(f"{f.name}:{stat.st_mtime_ns}:{stat.st_size}".encode())
     return h.hexdigest()
