@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dashboard",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8801", "--directory", "output"],
-      "port": 8801
+      "name": "streamlit-dashboard",
+      "runtimeExecutable": ".venv/bin/streamlit",
+      "runtimeArgs": ["run", "streamlit_app.py", "--server.headless", "true", "--server.port", "8601"],
+      "port": 8601
     }
   ]
 }
