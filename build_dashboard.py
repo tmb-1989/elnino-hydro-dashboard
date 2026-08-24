@@ -56,6 +56,45 @@ def _enso_tracker():
     return out
 
 
+def _iod_tracker():
+    """Monthly Dipole Mode Index, last MONTHS_SHOWN months, both estimates.
+
+    Display only — nothing here feeds risk.py. The OISST series is the live
+    one (~40-55d lag); the PSL/HadISST series runs ~115d late and is kept
+    alongside purely as a cross-check on the OISST computation, which is why
+    its line is thin. The season that matters for East Africa is the OND
+    short rains, when a positive DMI is wet; the Zambezi link is indirect
+    and runs mostly through south-west Indian Ocean SST, so this panel is
+    context for the ENSO tracker above, not a Kariba predictor.
+    """
+    cutoff = pd.Timestamp.today().normalize() - pd.DateOffset(months=MONTHS_SHOWN)
+    out = {}
+    for name, label in (("iod_dmi_oisst", "DMI (OISST, live)"),
+                        ("iod_dmi", "DMI (HadISST, lagged)")):
+        df = load_series(name)
+        if df.empty:
+            continue
+        sub = df[df["date"] >= cutoff]
+        if sub.empty:
+            continue
+        out[label] = [
+            {"x": r.date.strftime("%Y-%m-%d"), "y": round(float(r.dmi), 3)}
+            for r in sub.itertuples()
+        ]
+    if not out:
+        return None
+    poles = load_series("iod_dmi_oisst")
+    if not poles.empty:
+        last = poles.iloc[-1]
+        out["_poles"] = {
+            "date": last["date"].strftime("%b %Y"),
+            "west": round(float(last["anom_west"]), 2),
+            "east": round(float(last["anom_east"]), 2),
+            "dmi": round(float(last["dmi"]), 2),
+        }
+    return out
+
+
 def _kariba_series():
     """Merge altimetry history with ZRA ground truth for the level chart."""
     series = {}
@@ -537,6 +576,17 @@ freshness.</li>
 <p class="hint">Weeks since 1 Jan of onset year. The southern Africa rainy
 season at risk is Nov(onset)–Mar(onset+1), weeks ~44–65.</p>
 
+<h2>Indian Ocean Dipole — monthly DMI</h2>
+<canvas id="iod" class="main"></canvas>
+<p class="hint" id="iodhint">Dipole Mode Index = western pole (50–70°E,
+10°S–10°N) minus eastern pole (90–110°E, 10°S–equator) SST anomaly.
+Shaded bands mark the conventional ±0.4°C event thresholds. <b>Display only —
+this series does not feed the risk composite.</b> It is the dominant driver of
+the East African OND short rains (positive = wet); its Zambezi influence is
+indirect, running through south-west Indian Ocean SST rather than directly.
+The HadISST line lags ~115 days and is shown only as a cross-check on the
+live OISST computation.</p>
+
 <h2>SEAS5 seasonal forecast — ensemble view</h2>
 <div class="grid" id="seas5"></div>
 <p class="hint">Each column: one forecast initialisation — box = 25th–75th
@@ -616,6 +666,7 @@ implied-generation series above during power stress.</p>
 (live + Internet Archive), NASA GSFC Global Water Monitor, DAHITI (DGFI-TUM)</p>
 <script>
 const ensoData = {enso_json};
+const iodData = {iod_json};
 const karibaData = {kariba_json};
 const turbineData = {turbine_json};
 const panels = {panels_json};
@@ -633,6 +684,45 @@ if (ensoData) {{
       x: {{ type: 'linear', title: {{ display: true, text: 'weeks since 1 Jan of onset year' }}, max: 78 }},
       y: {{ title: {{ display: true, text: 'Niño 3.4 SST anomaly (°C)' }} }}
     }} }}
+  }});
+}}
+
+if (iodData) {{
+  const poles = iodData._poles;
+  if (poles) {{
+    document.getElementById('iodhint').insertAdjacentHTML('afterbegin',
+      '<b>Latest (' + poles.date + '): DMI ' + (poles.dmi > 0 ? '+' : '') + poles.dmi +
+      '\u00b0C</b> (west ' + (poles.west > 0 ? '+' : '') + poles.west +
+      ', east ' + (poles.east > 0 ? '+' : '') + poles.east + '). ');
+  }}
+  new Chart(document.getElementById('iod'), {{
+    type: 'line',
+    data: {{ datasets: Object.keys(iodData).filter(k => k !== '_poles').map(k => ({{
+      label: k, data: iodData[k],
+      borderColor: k.includes('OISST') ? '#58a' : '#999',
+      borderWidth: k.includes('OISST') ? 2.5 : 1.2, pointRadius: 0, tension: .2
+    }})) }},
+    options: {{
+      scales: {{
+        x: {{ type: 'time', ticks: {{ maxTicksLimit: 12 }} }},
+        y: {{ title: {{ display: true, text: 'DMI (\u00b0C)' }},
+             suggestedMin: -1.2, suggestedMax: 1.8 }}
+      }},
+      plugins: {{ annotation: {{ annotations: {{
+        pos: {{ type: 'box', yMin: 0.4, yMax: 3, adjustScaleRange: false,
+          backgroundColor: 'rgba(88,138,170,.10)', borderWidth: 0,
+          label: {{ display: true, content: 'positive IOD (EA short rains wet)',
+                   position: {{ x: 'start', y: 'end' }},
+                   color: '#3d6b87', font: {{ size: 11 }} }} }},
+        neg: {{ type: 'box', yMin: -3, yMax: -0.4, adjustScaleRange: false,
+          backgroundColor: 'rgba(214,69,65,.10)', borderWidth: 0,
+          label: {{ display: true, content: 'negative IOD (EA short rains dry)',
+                   position: {{ x: 'start', y: 'start' }},
+                   color: '#a32d2d', font: {{ size: 11 }} }} }},
+        zero: {{ type: 'line', yMin: 0, yMax: 0,
+          borderColor: '#bbb', borderWidth: 1 }}
+      }} }} }}
+    }}
   }});
 }}
 
@@ -1026,6 +1116,7 @@ def build():
         cur_level=outlook["current_level"] if outlook else "",
         l_nov=outlook["l_nov_median"] if outlook else "",
         enso_json=json.dumps(_enso_tracker()),
+        iod_json=json.dumps(_iod_tracker()),
         rain_json=json.dumps(_rain_tracker()),
         seas5_json=json.dumps(_seas5_panels()),
         copper_json=json.dumps(_copper_series()),
