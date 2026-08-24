@@ -965,7 +965,7 @@ if (turbineData) {{
           alarm: {{ type: 'box', yMin: 0.20, yMax: 0.30, adjustScaleRange: false,
             backgroundColor: 'rgba(214,69,65,.18)', borderWidth: 0,
             label: {{ display: true, content: 'alarm: 478m by mid-Jan',
-                     position: {{ x: 'start', y: 'center' }},
+                     position: {{ x: 'start', y: 'end' }},
                      color: '#a32d2d', font: {{ size: 10 }} }} }},
           red: {{ type: 'box', yMin: 0.15, yMax: 0.20, adjustScaleRange: false,
             backgroundColor: 'rgba(214,69,65,.09)', borderWidth: 0,
