@@ -418,36 +418,6 @@ BAND_COLORS = {
 }
 
 
-def _risk_table(scores):
-    labels = []
-    for spec in risk.COUNTRIES.values():
-        for lab, _, _ in spec:
-            if lab not in labels:
-                labels.append(lab)
-    head = ("<tr><th>Country</th>" + "".join(f"<th>{l}</th>" for l in labels)
-            + "<th>Composite</th></tr>")
-    rows = []
-    for country, s in scores.items():
-        cells = []
-        for lab in labels:
-            z = s["indicators"].get(lab, "—")
-            if z is None:
-                cells.append('<td style="color:#bbb">–</td>')
-            elif z == "—":
-                cells.append('<td style="color:#ddd"></td>')
-            else:
-                bg, fg = BAND_COLORS[risk.band(z)]
-                cells.append(
-                    f'<td style="background:{bg};color:{fg}">{z:+.1f}</td>')
-        comp, b = s["composite"], s["band"]
-        bg, fg = BAND_COLORS[b]
-        comp_txt = "n/a" if comp is None else f"{comp:+.2f}"
-        cells.append(f'<td style="background:{bg};color:{fg};font-weight:600">'
-                     f"{comp_txt} ({b})</td>")
-        rows.append(f"<tr><td>{country}</td>{''.join(cells)}</tr>")
-    return f"<table>{head}{''.join(rows)}</table>"
-
-
 def _risk_history():
     frames = []
     bt_path = DATA / "backtest_risk.parquet"
@@ -573,27 +543,24 @@ TEMPLATE = """<!DOCTYPE html>
 <body>
 <h1>El Niño → southern Africa hydropower monitor</h1>
 
-<h2>Country risk heatmap</h2>
-<div style="overflow-x:auto">{risk_table}</div>
-<p class="hint">Signed z-scores, positive = credit-negative, each indicator
-vs its own history at the same point in the seasonal cycle; composite =
-exposure-weighted mean of available indicators (weights renormalised when an
-indicator is out of season, e.g. rainfall Jun–Oct, or stale). Market prices
-deliberately excluded — the score is built to lead them. DRC's power-margin
-column inherits Zambia's, reflecting the Kolwezi import channel.</p>
+<h2>Country risk composite — history</h2>
 <canvas id="riskhist" class="main"></canvas>
-<p class="hint">Composite history: monthly backtest (2019–) through the same
-code path plus weekly live snapshots. Validation: Zambia goes "high" from
+<p class="hint">Exposure-weighted mean of signed z-scores (positive =
+credit-negative), each indicator vs its own history at the same point in the
+seasonal cycle; weights renormalised when an indicator is out of season or
+stale. Market prices deliberately excluded — the score is built to lead
+them. Monthly backtest (2019–) through the same code path plus weekly live
+snapshots. Validation: Zambia goes "high" from
 Oct 2023, peaks Apr–May 2024 — after the failed rains were observable,
 before the mid-2024 emergency fiscal measures.</p>
 
 <details class="guidebox">
 <summary>How to read this dashboard</summary>
 <ol class="guide">
-<li><b>Country risk heatmap</b> — the summary exhibit: one exposure-weighted
-score per country from the indicators below, colored green (low risk) to red
-(high). The history chart shows the same score computed monthly since 2019 —
-it flagged Zambia "high" six months before the 2024 crisis peaked.</li>
+<li><b>Country risk composite</b> — the summary exhibit: one
+exposure-weighted score per country from the indicators below, computed
+monthly since 2019 — it flagged Zambia "high" six months before the 2024
+crisis peaked.</li>
 <li><b>Niño 3.4 weekly anomaly</b> — the leading signal: how strong this
 year's El Niño is running versus previous incidences at the same point in
 the year. &gt;2°C is considered a super El Niño. Events peak around December;
@@ -621,7 +588,7 @@ no buffer.</li>
 enables: ZRA's revealed allocation policy, with cuts showing up weeks before
 load shedding is announced; plus ERB's annual national generation, the
 authoritative demand-side record. (A head-adjusted implied-MW version of
-the discharge series feeds the risk heatmap's power-margin column.)</li>
+the discharge series feeds the risk composite's power-margin input.)</li>
 <li><b>Regional water bodies</b> — cross-basin context: Cahora Bassa
 (Mozambique's exports), Lake Malawi (Shire cascade), Barotse floodplain
 (Kariba inflow lead), Itezhi-Tezhi tailwater (Kafue cascade releases).
@@ -1255,7 +1222,6 @@ def build():
              else int(r.loadshed_max_hours)}
             for r in load_series("zambia_generation_annual").itertuples()
         ] if not load_series("zambia_generation_annual").empty else []),
-        risk_table=_risk_table(scores) if scores else "<p>Model unavailable.</p>",
         risk_hist_json=json.dumps(_risk_history()),
         kariba_json=json.dumps(_kariba_series()),
         kariba_seasonal_json=json.dumps(_kariba_seasonal()),
