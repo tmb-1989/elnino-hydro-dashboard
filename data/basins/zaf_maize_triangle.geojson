@@ -1,0 +1,1 @@
+{"type": "Feature", "properties": {"name": "zaf_maize_triangle", "kind": "crop_zone_box", "bbox": [25.0, -29.0, 30.0, -25.5]}, "geometry": {"type": "Polygon", "coordinates": [[[25.0, -29.0], [30.0, -29.0], [30.0, -25.5], [25.0, -25.5], [25.0, -29.0]]]}}

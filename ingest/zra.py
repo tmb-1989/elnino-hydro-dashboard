@@ -10,7 +10,9 @@ Two pages, both scraped:
 Neither page exposes an archive, so history accrues by running this weekly
 (each run also harvests the prior-year comparison columns as backfill).
 """
+import re
 from datetime import datetime, timedelta
+from difflib import get_close_matches
 
 import pandas as pd
 import requests
@@ -100,6 +102,32 @@ def _field_for(name: str):
     return None
 
 
+_MONTHS = [
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+]
+
+
+def _parse_month_header(label: str):
+    """Parse a 'August 2026' month-group header to a month-start datetime.
+
+    ZRA hand-edits these headers each month and typos are routine (e.g.
+    'Aiugust 2026' in Aug 2026), so match the month name fuzzily rather than
+    by strptime and pull the year out with a regex.
+    """
+    year = re.search(r"\b(19|20)\d{2}\b", label)
+    word = re.search(r"[A-Za-z]+", label)
+    if not year or not word:
+        return None
+    name = word.group(0).lower()
+    match = [m for m in _MONTHS if m.startswith(name[:3]) and len(name) >= 3]
+    if not match:
+        match = get_close_matches(name, _MONTHS, n=1, cutoff=0.6)
+    if not match:
+        return None
+    return datetime(int(year.group(0)), _MONTHS.index(match[0]) + 1, 1)
+
+
 def parse_reservoir_html(html: str) -> pd.DataFrame:
     """Parse the reservoir-data table (current month x 3 years) to a wide frame.
 
@@ -118,13 +146,7 @@ def parse_reservoir_html(html: str) -> pd.DataFrame:
     for cell in header[1:]:
         label = cell.get_text(strip=True)
         span = int(cell.get("colspan", 1))
-        month_start = None
-        for fmt in ("%B %Y", "%b %Y", "%B, %Y"):
-            try:
-                month_start = datetime.strptime(label, fmt)
-                break
-            except ValueError:
-                continue
+        month_start = _parse_month_header(label)
         if month_start is None:
             raise ValueError(f"ZRA reservoir-data: unparseable month header {label!r}")
         groups.append((month_start, span))

@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup
 from config import DATA, USER_AGENT
 from storage import save_series
 
-LIST_URL = "https://www.bcc.cd/bcc/publications-redirect/bulletin_de_statistiques"
+LIST_URL = "https://www.bcc.cd/publications/bulletin-de-statistiques"
 CACHE = DATA / "cache" / "bcc"
 
 FR_MONTHS = {
@@ -35,28 +35,38 @@ _MONTH_RE = re.compile(
     r"Septembre|Octobre|Novembre|D[ée]cembre)\s+(.*)$"
 )
 _NUM_RE = re.compile(r"[\d,]+|…|-")
+_ISSUE_RE = re.compile(r"/publications/bulletin-de-statistiques/(\d{4})-(\d{2})-\d{2}$")
 
 
 def latest_bulletin_url():
+    """Newest bulletin PDF and its month.
+
+    BCC restructured the site in Aug 2026: the listing no longer carries PDF
+    links, only one dated issue page per month (.../bulletin-de-statistiques/
+    YYYY-MM-DD, the month end). The PDF sits on resources.bcc.cd and is linked
+    only from that issue page.
+    """
     resp = requests.get(LIST_URL, headers={"User-Agent": USER_AGENT}, timeout=120)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
-    candidates = []
+    issues = []
     for a in soup.find_all("a", href=True):
-        href = a["href"]
-        if ".pdf" not in href or "bul" not in href.lower():
-            continue
-        low = href.lower()
-        for name, mnum in FR_MONTHS.items():
-            ym = re.search(name + r"[_-]?(\d{4})", low)
-            if ym:
-                candidates.append((int(ym[1]), mnum, href))
-                break
-    if not candidates:
-        raise ValueError("BCC: no bulletin links found on listing page")
-    candidates.sort()
-    year, month, href = candidates[-1]
-    return href, datetime(year, month, 1)
+        m = _ISSUE_RE.search(a["href"].split("?")[0])
+        if m:
+            issues.append((int(m[1]), int(m[2]), a["href"]))
+    if not issues:
+        raise ValueError("BCC: no issue pages found on listing page")
+    issues.sort()
+    year, month, href = issues[-1]
+    if href.startswith("/"):
+        href = "https://www.bcc.cd" + href
+    page = requests.get(href, headers={"User-Agent": USER_AGENT}, timeout=120)
+    page.raise_for_status()
+    for a in BeautifulSoup(page.text, "html.parser").find_all("a", href=True):
+        low = a["href"].lower()
+        if low.endswith(".pdf") and "bul" in low:
+            return a["href"], datetime(year, month, 1)
+    raise ValueError(f"BCC: no PDF link on issue page {href}")
 
 
 def download(url: str, stamp: datetime):
