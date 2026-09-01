@@ -574,6 +574,9 @@ TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <h1>El Niño → southern Africa hydropower monitor</h1>
+<p style="color:#888; font-size:.85rem; margin:-.4rem 0 0">Last updated
+{stamp} (local) — rebuilt on each weekly data refresh; individual series
+may lag by their own cadence (see data status).</p>
 
 <h2>Country risk composite — history</h2>
 <canvas id="riskhist" class="main"></canvas>
